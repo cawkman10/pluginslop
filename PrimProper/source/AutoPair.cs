@@ -1,0 +1,320 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using Dalamud.Game.ClientState.Objects.Enums;
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using FFXIVClientStructs.FFXIV.Client.UI.Info;
+
+namespace GrabbySlappy;
+
+// Auto pairs: people around you that another sync plugin (Lightless, Snowcloak, PlayerSync / Mare) syncs you with -
+// a direct pair or a syncshell, either - are paired with you here too, for as long as you're near each other, if you
+// both have "auto-pair" on. Nothing's added to your pairs list: the server matches you (each lists the other) and
+// it ends when one of you leaves or turns it off. Hand holding and leashes still ask first (no whitelist for them).
+// Never with anyone on your blacklist or mute list.
+internal sealed class AutoPairs(Settings config) {
+    // (each sync plugin's "who are you syncing around me" - their characters' addresses; Mare's offshoots all have it)
+    private static readonly (string Name, string Gate)[] SyncPlugins = {
+        ("Lightless", "LightlessSync.GetHandledAddresses"),
+        ("Snowcloak", "Snowcloak.GetHandledAddresses"),
+        ("PlayerSync", "MareSynchronos.GetHandledAddresses"),
+        ("PlayerSync", "MareSempiterne.GetHandledAddresses"),
+        ("PlayerSync", "PlayerSync.GetHandledAddresses"),
+    };
+
+    private readonly List<string> autoFound = new();             // which sync plugins answered
+    private readonly Dictionary<string, (nint Address, string Name)> autoNearby = new();   // synced around you: hash -> who
+    private DateTime autoAskedAt;
+    private volatile HashSet<nint> autoHandledFound = new();     // (asked in the game's update - see below)
+    // (the last time a sync plugin said it syncs each one - and who they were then: their plugin drops them for a moment
+    // whenever it applies them again (new clothes, mods, undressing), kept as an auto pair through that)
+    private readonly Dictionary<nint, (string Ident, DateTime At)> autoSeen = new();
+    private const double AutoKeepSeconds = 30;
+    internal sealed record AutoReport(List<string> Responded, List<string> Active, DateTime At);
+    private volatile AutoReport autoReport = new(new(),new(),default);
+    private DateTime autoQueriedAt;
+
+    internal AutoReport Report => autoReport;
+    internal IReadOnlyList<string> Found => autoFound;
+
+    /// <summary>The game's update (its main loop): the sync plugins asked who they sync around you - they only answer
+    /// there (PlayerSync gives an empty list anywhere else).</summary>
+    internal void AskSyncPlugins(bool connected) {
+        if(!config.AutoPair || !connected || (DateTime.UtcNow - autoQueriedAt).TotalSeconds < 2) return;
+        autoQueriedAt = DateTime.UtcNow;
+        var found = new HashSet<nint>();
+        var names = new List<string>();
+        var active = new List<string>();
+        if(!Moment.GPosing)
+            foreach(var (name, gate) in SyncPlugins) {
+                try {
+                    var addresses = Interface.GetIpcSubscriber<List<nint>>(gate).InvokeFunc();
+                    if(addresses == null) continue;
+                    if(!names.Contains(name)) names.Add(name);
+                    var any = false;
+                    foreach(var a in addresses) if(a != 0) { found.Add(a); any = true; }
+                    if(any && !active.Contains(name)) active.Add(name);
+                } catch(Exception) { }   // (not installed / not ready / an older version without it)
+            }
+        autoHandledFound = found;
+        autoReport = new(names,active,Moment.GPosing ? default : DateTime.UtcNow);
+    }
+    internal void ForgetSyncPlugins() => autoHandledFound = new();   // (asking failed: nobody)
+
+    internal SortedSet<string>? AutoIdents(IReadOnlyDictionary<string, PeerInfo> peers) {
+        if((DateTime.UtcNow - autoAskedAt).TotalSeconds < 2) return null;
+        autoAskedAt = DateTime.UtcNow;
+        autoFound.Clear();
+        var fresh = new HashSet<nint>();
+        if(config.AutoPair) {
+            foreach(var a in autoHandledFound) fresh.Add(a);
+            autoFound.AddRange(autoReport.Responded);
+        } else autoSeen.Clear();
+        // their hashes (players only - the same as pairs find each other by)
+        var idents = new SortedSet<string>(StringComparer.Ordinal);
+        var paused = new HashSet<string>();
+        foreach(var pair in config.SyncPairs)
+            if(pair.Paused && peers.TryGetValue(pair.Uid, out var peer) && peer.Ident.Length > 0) paused.Add(peer.Ident);
+        foreach(var pref in config.AutoPairPrefs) if(pref.Paused) paused.Add(pref.Ident);   // (auto pairs you paused)
+        autoNearby.Clear();
+        if(config.AutoPair && (fresh.Count > 0 || autoSeen.Count > 0)) {
+            var seenNow = DateTime.UtcNow;
+            var here = new HashSet<nint>();
+            foreach(var obj in Objects) {
+                if(obj.ObjectKind != ObjectKind.Pc || obj is not IPlayerCharacter pc) continue;
+                var (name, ident) = Presence.IdentOf(pc);
+                here.Add(obj.Address);
+                // (synced now: noted - not said for a while, or someone else there now: not kept)
+                if(fresh.Contains(obj.Address)) autoSeen[obj.Address] = (ident, seenNow);
+                else if(autoSeen.TryGetValue(obj.Address, out var seen) && (seen.Ident != ident || (seenNow - seen.At).TotalSeconds > AutoKeepSeconds)) autoSeen.Remove(obj.Address);
+                if(!autoSeen.ContainsKey(obj.Address)) continue;
+                if(listed(obj.Address)) continue;   // (left out of autoNearby too: ends one that's running)
+                if(idents.Count >= 100) continue;
+                autoNearby[ident] = (obj.Address, name);
+                if(!paused.Contains(ident)) idents.Add(ident);   // (paused: not this way either)
+            }
+            // (not around you for a moment - a redraw takes them away and back: kept the same while, then dropped)
+            foreach(var gone in autoSeen.Where(e => !here.Contains(e.Key) && (seenNow - e.Value.At).TotalSeconds > AutoKeepSeconds).Select(e => e.Key).ToList()) autoSeen.Remove(gone);
+        }
+        return idents;
+    }
+
+    private Func<nint, bool> listed = OnGameList;   // (a field: the tests have no game to ask)
+
+    /// <summary>On your blacklist or mute list (the game's own - the mute list is by account).</summary>
+    private static unsafe bool OnGameList(nint address) {
+        var other = (Character*)ObjectAt(address);
+        if(other == null) return false;
+        var blacklist = InfoProxyBlacklist.Instance();
+        var mutes = AgentMutelist.Instance();
+        return blacklist != null && blacklist->GetBlockResultType(other->AccountId, other->ContentId) != InfoProxyBlacklist.BlockResultType.NotBlocked
+            || mutes != null && mutes->IsMuted(other->AccountId);
+    }
+
+    // The redraw grace period is for discovery only. Permission needs the latest local IPC result.
+    internal bool IsLocalAutoPair(string ident, nint actor) {
+        if(actor == 0 || !autoHandledFound.Contains(actor) || !autoNearby.TryGetValue(ident, out var near) ||
+           near.Address != actor) return false;
+        foreach(var pref in config.AutoPairPrefs)
+            if(pref.Paused && pref.Ident == ident) return false;
+        return true;
+    }
+
+    internal void ResetDiscovery() {
+        autoNearby.Clear();
+        autoSeen.Clear();
+        autoHandledFound = new();
+        autoQueriedAt = default;
+        autoReport = new(new(),new(),default);
+        autoAskedAt = default;
+    }
+
+    internal void AskAutoAgain() => autoAskedAt = default;
+
+    internal string NearbyName(string ident,nint address,string fallback) =>
+        Presence.NameAt(address,ident) ?? (autoNearby.TryGetValue(ident,out var near) ? near.Name : fallback);
+}
+
+/// <summary>Tracks your own sync code, direct and auto-paired peers, online status, and live actor resolution.</summary>
+internal sealed partial class PairRoster {
+    private readonly HashSet<string> autoPairUids = new();       // auto pairs now (the server says)
+
+    internal IReadOnlySet<string> AutoUids => autoPairUids;
+    internal bool RemoveAuto(string uid) => autoPairUids.Remove(uid);
+    internal void RestoreAuto(string uid) => autoPairUids.Add(uid);
+    internal void ClearAuto() => autoPairUids.Clear();
+
+    internal void ReplaceAuto(HashSet<string> next) {
+        autoPairUids.Clear();
+        autoPairUids.UnionWith(next);
+    }
+
+    internal bool AutoOnly(string uid) => AccessOf(uid) == PairAccess.Auto;
+
+    /// <summary>Whose sounds a character's are, as the pairs' sound settings know them: a direct pair by their code, an auto pair by their character.
+    /// Null: no pair's. No key: a pair who may send nothing (any more), or whose character isn't known.</summary>
+    internal (string Key, bool Direct)? SenderOf(nint actor) {
+        if(pairs.For(actor) is not { } remote) return null;
+        return AccessOf(remote.Uid) switch {
+            PairAccess.Direct => (remote.Uid, true),
+            PairAccess.Auto when syncPeers.TryGetValue(remote.Uid, out var peer) => (peer.Ident, false),
+            _ => (string.Empty, false),
+        };
+    }
+}
+
+/// <summary>Loads and saves per-character sync keys, direct pair lists, trusted codes, and auto-pair preferences.</summary>
+internal sealed partial class PairList {
+    internal AutoPairPref? AutoPrefFor(string ident) => ident.Length == 0 ? null : config.AutoPairPrefs.FirstOrDefault(p => p.Ident == ident);
+
+    internal AutoPairPref AutoPrefMake(string ident, string name) {
+        var pref = AutoPrefFor(ident);
+        if(pref == null) {
+            AutoPrefsRoom();
+            config.AutoPairPrefs.Add(pref = new AutoPairPref { Ident = ident, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk, Throws = config.DefThrows, Fluids = config.DefFluids, Own = 0 });
+        }
+        if(name.Length > 0) pref.Name = name;
+        if(CodeOf(ident) is { Length: > 0 } code && pref.Uid != code) { OnlyRefusals(pref); pref.Uid = code; }   // (given to another code: not this one's)
+        return pref;
+    }
+
+    private const int AutoPrefsMost = 500;
+
+    /// <summary>Room for one more's choices: the oldest that are only what everyone gets go, then the oldest that refuse nothing - those are asked
+    /// about again, and it's said. Never a refusal: with nothing else left there are more of them.</summary>
+    private void AutoPrefsRoom() {
+        var all = config.AutoPairPrefs;
+        while(all.Count >= AutoPrefsMost) {
+            var plain = all.FindIndex(p => !p.Paused && !AutoPrefSet(p));
+            var goes = plain >= 0 ? plain : all.FindIndex(p => !AutoPrefRefuses(p));
+            if(goes < 0) return;
+            if(plain < 0) Say($"[Prim & Proper] choices for more than {AutoPrefsMost} auto-pairs: what {(all[goes].Name is { Length: > 0 } name ? name : "the oldest of them")} may do is forgotten - you're asked again.");
+            all.RemoveAt(goes);
+        }
+    }
+
+    /// <summary>Anything kept from them that everyone else gets, or paused, or a "no" of its own.</summary>
+    private bool AutoPrefRefuses(AutoPairPref p) =>
+        p.Paused || p.PairEmotes is not (null or Settings.EmotePolicy.Allow) || !p.Throws;
+
+    /// <summary>An auto pair's own choices (their character's), if they're one - null otherwise.</summary>
+    internal AutoPairPref? AutoPrefForUid(string uid) =>
+        roster.AutoOnly(uid) && roster.Peers.TryGetValue(uid, out var peer) && AutoPrefFor(peer.Ident) is { } pref ? AutoPrefAs(pref, uid) : null;
+
+    /// <summary>(The consent prompt's Accept Always, for an auto pair:) their choices, made if need be.</summary>
+    internal AutoPairPref? AutoPrefMakeForUid(string uid, string name) =>
+        roster.AutoOnly(uid) && roster.Peers.TryGetValue(uid, out var peer) && peer.Ident.Length > 0 ? AutoPrefMake(peer.Ident, name) : null;
+
+    /// <summary>Anything set for them that isn't what everyone gets (the Consent tab's defaults).</summary>
+    internal bool AutoPrefSet(AutoPairPref p) =>
+        p.PairEmotes.HasValue || p.AnimSync.HasValue || p.Own > 0 || p.LewdOk || p.ChokeOk ||
+        p.HandsOk != config.DefHandsOk || p.LeashOk != config.DefLeashOk || p.CarryOk != config.DefCarryOk || p.KissOk != config.DefKissOk ||
+        p.UndressOk != config.DefUndressOk || p.DpsOk != config.DefDpsOk || p.TouchOk != config.DefTouchOk ||
+        p.Throws != config.DefThrows || p.Fluids != config.DefFluids;
+
+    /// <summary>An auto pair's character has choices of its own.</summary>
+    internal bool AutoConfigured(string ident) => AutoPrefFor(ident) is { } pref && AutoPrefSet(pref);
+}
+
+internal sealed partial class ServerLink {
+    private readonly HashSet<string> autoPairSaid = new();       // (...with those who are direct pairs as well)
+    private string autoSent = string.Empty;
+
+    /// <summary>Every couple of seconds: who the other sync plugins sync around you - sent to the server (their hashes).</summary>
+    internal void UpdateAutoPairs() {
+        if(sync == null || roster.Uid.Length == 0 || autoPairs.AutoIdents(roster.Peers) is not { } idents) return;
+        var message = "{\"t\":\"auto\",\"idents\":[" + string.Join(',', idents.Select(i => $"\"{i}\"")) + "]}";
+        if(message == autoSent) return;
+        autoSent = message;
+        sync.Send(message);
+        Log.Trace("auto", $"{idents.Count} synced through {(autoPairs.Found.Count > 0 ? string.Join(" / ", autoPairs.Found) : "nothing")} around you - sent");
+    }
+
+    private void ReceiveAutoPairs(JsonElement root) {
+        var next = new HashSet<string>(StringComparer.Ordinal);
+        autoPairSaid.Clear();
+        if(config.AutoPair && roster.Uid.Length > 0 && root.TryGetProperty("uids", out var uids) && uids.ValueKind == JsonValueKind.Array)
+            foreach(var u in uids.EnumerateArray()) {
+                if(u.ValueKind != JsonValueKind.String || u.GetString() is not { } uid || !ValidSyncUid(uid) || uid == roster.Uid) continue;
+                autoPairSaid.Add(uid);
+                if(!config.SyncPairs.Any(p => p.Uid == uid)) next.Add(uid);
+            }
+        // Each roster replaces the last. Revoke before handling the next queued message.
+        foreach(var uid in roster.AutoUids)
+            if(!next.Contains(uid) && !config.SyncPairs.Any(p => p.Uid == uid)) ForgetPeer(uid);
+        var added = next.Any(uid => !roster.AutoUids.Contains(uid));
+        roster.ReplaceAuto(next);
+        foreach(var uid in autoWaiting.Keys.ToArray()) if(!next.Contains(uid)) autoWaiting.Remove(uid);
+        // (someone new: where you are sent again now - with what you hold - so they have you without the 30 s wait)
+        if(added) { hereSaid.Now(); }
+        Log.Trace("auto", $"{roster.AutoUids.Count} auto pair(s) now");
+    }
+
+    // An auto pair's "here" / "state" that came a moment before they were allowed (the server's list, or your sync plugin,
+    // not caught up yet): held a short while, and taken again once they are - not dropped until their next one.
+    private readonly Dictionary<string, (string Here, string State, DateTime At)> autoWaiting = new(StringComparer.Ordinal);
+    private bool autoReplaying;
+    private DateTime autoWaitTriedAt;
+    private const double AutoWaitSeconds = 35;
+
+    private void AutoHold(string uid, string text, bool state) {
+        if(autoReplaying || !config.AutoPair || !ValidSyncUid(uid) || uid == roster.Uid) return;
+        if(!autoWaiting.TryGetValue(uid, out var held)) {
+            if(autoWaiting.Count >= 16) autoWaiting.Remove(autoWaiting.MinBy(w => w.Value.At).Key);   // (the oldest makes room)
+            held = (string.Empty, string.Empty, DateTime.UtcNow);
+        }
+        autoWaiting[uid] = state ? (held.Here, text, held.At) : (text, held.State, DateTime.UtcNow);
+    }
+
+    internal void RetryAutoHeld() {
+        if(autoWaiting.Count == 0 || (DateTime.UtcNow - autoWaitTriedAt).TotalSeconds < 0.25) return;
+        autoWaitTriedAt = DateTime.UtcNow;
+        foreach(var (uid, held) in autoWaiting.ToArray()) {
+            if((DateTime.UtcNow - held.At).TotalSeconds > AutoWaitSeconds || !config.AutoPair) { autoWaiting.Remove(uid); continue; }
+            if(roster.AccessOf(uid) != PairAccess.Auto) continue;
+            autoReplaying = true;
+            try {
+                if(held.Here.Length > 0 && !(roster.Peers.TryGetValue(uid, out var p) && p.Online)) TakeSync(held.Here);
+                if(!(roster.Peers.TryGetValue(uid, out var peer) && peer.Online && roster.OwnerOf(uid, out _))) continue;
+                if(held.State.Length > 0) TakeSync(held.State);
+                autoWaiting.Remove(uid);
+            } finally { autoReplaying = false; }
+        }
+    }
+
+    internal void SetAutoPair(bool enabled) {
+        config.AutoPair = enabled;
+        SayAutoOff();
+    }
+
+    private void SayAutoOff() {
+        foreach(var uid in roster.AutoUids)
+            if(!config.SyncPairs.Any(p => p.Uid == uid)) ForgetPeer(uid);
+        roster.ClearAuto();
+        autoPairSaid.Clear();
+        autoWaiting.Clear();
+        autoSent = string.Empty;
+        autoPairs.ResetDiscovery();
+    }
+
+    internal void SetAutoPaused(AutoPairPref pref, bool paused) {
+        if(pref.Paused == paused) return;
+        pairList.SetPaused(pref, paused);
+        Log.Act("pairs", $"an auto-pair {(paused ? "paused" : "resumed")}");
+        if(paused) {
+            foreach(var uid in roster.AutoUids)
+                if(roster.AutoOnly(uid) && roster.Peers.TryGetValue(uid, out var peer) && peer.Ident == pref.Ident) { ForgetPeer(uid); }
+        }
+        autoPairs.AskAutoAgain();
+    }
+
+    // (back to the defaults: their own settings forgotten - and not paused any more)
+    internal void ResetAutoPair(string ident) {
+        pairSounds.SetOverride(ident, null);
+        pairList.ForgetAuto(ident);
+        autoPairs.AskAutoAgain();
+    }
+}

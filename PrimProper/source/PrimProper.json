@@ -1,0 +1,22 @@
+{
+  "Author": "cawkman10 (original by CandyApple, AdysonLN, link-0402)",
+  "Name": "Prim & Proper",
+  "InternalName": "PrimProper",
+  "Punchline": "Slappy & Grabby, but SFW. Still syncs with it.",
+  "Description": "Slappy & Grabby without the 18+ stuff. Games, phone, dangling, faces, hand signs, props and statuses.\n\nStill syncs with people on the original, and copies your settings and pairs over the first time. Turn Slappy & Grabby off first, only one can run.\n\n/proper to open, /slappy works too.\n\nUnofficial, so don't bug the Slappy devs about it.",
+  "ApplicableVersion": "any",
+  "Tags": [
+    "rp",
+    "props",
+    "phone",
+    "games",
+    "emotes",
+    "sync"
+  ],
+  "DalamudApiLevel": 15,
+  "LoadRequiredState": 0,
+  "LoadSync": false,
+  "CanUnloadAsync": false,
+  "LoadPriority": 0,
+  "AcceptsFeedback": false
+}

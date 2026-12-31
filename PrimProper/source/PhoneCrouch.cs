@@ -1,0 +1,70 @@
+using System;
+using System.Collections.Generic;
+using FFXIVClientStructs.Havok.Animation.Rig;
+
+namespace GrabbySlappy;
+
+// The phone with the body lowered. The arm, the stick and the camera all go from the head and shoulders - so whatever
+// takes the body down has to have done it first. The crouch key, and legs a kiss or a DPS left kneeling: put there before
+// the hands. A grab's own crouch: done with the hands, already before the phone. A kiss, a mouth's DPS, a bob: they come
+// late in the frame, and move the head themselves - their phone's held after them, the head left where they have it.
+// (Carried or carrying: after that too - PhoneCarry.cs.)
+internal sealed partial class PhonePoser {
+    // ---- who's lowered when
+
+    private readonly HashSet<nint> phoneHolders = new();
+    private readonly List<nint> phonesLate = new();                                 // (their phone's held after the kisses)
+
+    private bool PhoneLate(nint who) => InCarry(who);
+
+    /// <summary>(The bone update, before the hands) everyone with a phone out: down already where they'll be this frame.</summary>
+    internal unsafe void LowerPhoneHolders() {
+        phoneHolders.Clear();
+        foreach(var who in phoneBodies.Holders) phoneHolders.Add(who);
+        if(phone.IsOut && SelfActor() is { } me) phoneHolders.Add(me.Address);
+        foreach(var remote in pairs.All) if(remote.Owner != 0 && remote.Phone.PhoneUp) phoneHolders.Add(remote.Owner);
+        foreach(var who in phoneHolders) {
+            if(!ObjectAlive(who) || PhoneLate(who)) continue;
+            crouching.FirstIfDown(who);
+            if(crouching.PosedEarly(who)) continue;
+            var bowing = stances.BowingToHands(who);
+            if(!bowing && !scene.Stances.Has(who)) continue;
+            if(!PutBackForLegs(who)) continue;
+            if(bowing) {
+                var pose = Pose(who, out _);
+                stances.HandsBowOut(who, HandBody(who), pose, Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length)));
+            }
+            stances.KissStanceHoldOne(who);
+            stances.LegsPosed(who);
+        }
+    }
+
+    /// <summary>Every bone as the game had it (a pose it didn't make again is last frame's, lowered already).</summary>
+    private unsafe bool PutBackForLegs(nint who) {
+        var pose = Pose(who, out _);
+        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return false;
+        var body = HandBody(who);
+        BoneIndex(body, pose, "j_kao");   // (first: a new skeleton forgets what was written on the old one)
+        var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length));
+        if(count <= 0 || count > 4096) return false;
+        for(var i = 0; i < count; i++) {
+            var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone != null) StanceReach.StartBone(body, i, bone, fromStart: true);
+        }
+        return true;
+    }
+
+    /// <summary>How much of the head and the back the phone turns now, eased.</summary>
+    private (float Head, float Back) PhoneLookShare(nint who, PhoneHolder holder) {
+        var head = PhoneShare(holder.HeadShare, 1f);
+        holder.HeadShare = head;
+        var back = PhoneShare(holder.BackShare, InCarry(who) ? 0f : 1f);
+        holder.BackShare = back;
+        return (SmoothStep(head), SmoothStep(back));
+    }
+
+    private static float PhoneShare(float? previous, float to) {
+        var share = previous ?? to;
+        return Math.Clamp(share + Math.Clamp(to - share, -lastDt / .35f, lastDt / .35f), 0f, 1f);
+    }
+}
