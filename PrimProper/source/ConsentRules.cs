@@ -5,7 +5,7 @@ namespace GrabbySlappy;
 
 // What every yes and no goes by: one question at a time, an invitation to a fight, whom nothing thrown lands on.
 internal sealed partial class Consents {
-    internal sealed record Participants(Pairs Pairs, PairRoster Roster, DevKey DevKey, Names Names, Func<nint, bool> LocalOne);
+    internal sealed record Participants(Pairs Pairs, PairRoster Roster, DevKey DevKey, Names Names, Func<nint, bool> LocalOne, Action Save);
 
     private readonly Settings config;
     private readonly Pairs pairs;
@@ -118,9 +118,10 @@ internal sealed partial class Consents {
         c.DefThrows = c.DefThrows;
         foreach(var p in c.SyncPairs) p.Throws = p.Throws;
         foreach(var p in c.AutoPairPrefs) {
-            if(p.Own < 0) p.Own = p.Throws != c.DefThrows ? OwnThrows : 0;
+            if(p.Own < 0) p.Own = (p.Throws != c.DefThrows ? OwnThrows : 0) | (p.TouchOk != c.DefTouchOk ? OwnTouch : 0);
             if((p.Own & OwnTouch) != 0 && p.ThrowOk == null) p.Own |= OwnThrows;
             p.Throws = (p.Own & OwnThrows) == 0 ? c.DefThrows : p.Throws;
+            if((p.Own & OwnTouch) == 0) p.TouchOk = c.DefTouchOk;
         }
     }
 
@@ -134,7 +135,7 @@ internal sealed partial class Consents {
     internal void TakeAutoChoices(SyncPair pair) {
         if(pairList.AutoPrefFor(KnownIdentOf(pair.Uid)) is not { } pref) return;
         var had = pairList.AutoPrefAs(pref, pair.Uid);
-        (pair.Throws, pair.PairEmotes) = (had.Throws, had.PairEmotes);
+        (pair.Throws, pair.TouchOk, pair.PairEmotes) = (had.Throws, had.TouchOk, had.PairEmotes);
     }
 
     /// <summary>(Taken off the list) with another sync plugin still syncing them they're an auto pair from here on, who gets what everyone gets: what
@@ -143,14 +144,16 @@ internal sealed partial class Consents {
         var c = config;
         if(pairList.AutoPrefFor(KnownIdentOf(pair.Uid)) is { } before) {
             before.Throws &= pair.Throws;
+            before.TouchOk &= pair.TouchOk;
             if(before.PairEmotes == Settings.EmotePolicy.Allow) before.PairEmotes = pair.PairEmotes;
         }
-        var noThrows = !pair.Throws && c.DefThrows;
-        if(!noThrows && !pair.Paused && pair.PairEmotes != Settings.EmotePolicy.Deny) return;
+        bool noThrows = !pair.Throws && c.DefThrows, noTouch = !pair.TouchOk && c.DefTouchOk;
+        if(!noThrows && !noTouch && !pair.Paused && pair.PairEmotes != Settings.EmotePolicy.Deny) return;
         if(KnownIdentOf(pair.Uid) is not { Length: > 0 } ident) return;
         var pref = pairList.AutoPrefMake(ident, pairs.ByIdent.TryGetValue(ident, out var who) && who != 0 ? pairs.NameOf(who) : pair.Note);
         pref.Paused |= pair.Paused;
         if(noThrows) { pref.Own |= OwnThrows; pref.Throws = false; }
+        if(noTouch) { pref.Own |= OwnTouch; pref.TouchOk = false; }
         if(pair.PairEmotes == Settings.EmotePolicy.Deny) pref.PairEmotes = pair.PairEmotes;
     }
 }

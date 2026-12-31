@@ -371,6 +371,8 @@ internal sealed unsafe class FaceWork {
             result[i] = p >= 0 && p < i ? Compose(result[p], held != null ? held[i] : local[i]) : game[i];
             if(eyesStay && (i == left || i == right)) result[i].Rotation = game[i].Rotation;
         }
+        // (written straight to the pose: the frames in between have to be told. Without it the face was only there in those it's worked out in)
+        GrabbySlappy.Between.Touch(pose);
         for(var i = 0; i < count; i++) {
             pose->ModelPose[i] = result[i];
             last.Base[i] = game[i];

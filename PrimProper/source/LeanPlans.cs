@@ -9,16 +9,16 @@ using static GrabbySlappy.LeanSpots;
 namespace GrabbySlappy;
 
 /// <summary>Evaluates candidate hand and grip orientations to plan reachable flat-surface and bar leans.</summary>
-internal sealed class LeanPlans(Leans leans, LeanPoses poses, StandingBody standing, PropHands propHands, Grips grips) {
+internal sealed class LeanPlans(Leans leans, LeanPoses poses, StandingBody? standing, PropHands propHands, Grips grips) {
     internal const float LeanSlack = .03f;                        // (metres short that don't show)
 
     /// <summary>...once the body's gone up to that wrist, or that spot (StandingBody).</summary>
     private (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward)? LeanArmTo(nint who, int side, in RpArmView arm, Vector3 wrist, float keep, bool upright, bool wall, bool goesOn = false) =>
-        LeanPoses.LeanArm(who, side, arm) is { } now ? standing.ArmTo(who, side, now, wrist, keep, upright, wall, goesOn) : null;
+        LeanPoses.LeanArm(who, side, arm) is { } now ? standing == null ? now : standing.ArmTo(who, side, now, wrist, keep, upright, wall, goesOn) : null;
 
     /// <summary>The way the fingers go on it, easiest for that arm: up a wall, away from you on a table, round a post - unless that's a strain, or something
     /// stands there. Short: how much it lacks to get there, as far as you go for it. Back: how far back along itself it's clear of that.</summary>
-    private (Vector3 Way, float Short, float Cost, float Back)? LeanFingersFor(nint who, int side, in RpArmView arm, LeanSpot on, float turn, bool goesOn) {
+    private (Vector3 Way, float Short, float Cost, float Back)? LeanFingersFor(nint who, int side, in RpArmView arm, LeanSpot on, float turn, bool goesOn, Vector3 near) {
         var (at, out_) = (on.At, on.Out);
         if(LeanArmTo(who, side, arm, at + out_ * .02f, on.Keep, on.Pole, on.Wall, goesOn) is not { } b) return null;
         var back = Quaternion.Inverse(b.Frame);
@@ -42,6 +42,7 @@ internal sealed class LeanPlans(Leans leans, LeanPoses poses, StandingBody stand
             var k = i - 11;
             var way = Vector3.Transform(first, Quaternion.CreateFromAxisAngle(out_, k * 15 * MathF.PI / 180));
             var (wrist, f, n) = LeanWrist(spot, facing, Own(way), knuckles, sole);
+            if(near != Vector3.Zero && Vector3.Dot(way, near) < .75f) { hands[i] = new(default, float.PositiveInfinity); continue; }
             // (what's past it: as near as it comes)
             var over = MathF.Max(0, wrist.Length() - .975f * arm.Length * b.Scale);
             if(over > 0) wrist = ArmPlacer.Within(default, wrist, .97f * arm.Length * b.Scale);
@@ -96,7 +97,8 @@ internal sealed class LeanPlans(Leans leans, LeanPoses poses, StandingBody stand
     }
 
     /// <summary>How that hand would be on it. Null: it can't be told yet. lean.Short: how far it is from getting there.</summary>
-    internal LeanHand? LeanPlan(nint who, int side, in RpArmView arm, LeanSpot spot, float turn) {
+    /// <param name="near">(Slid a little along it) only the ways about like this one, its fingers' now: each way weighed is dear.</param>
+    internal LeanHand? LeanPlan(nint who, int side, in RpArmView arm, LeanSpot spot, float turn, Vector3 near = default) {
         if(arm.Form is not { } form) return null;
         var goesOn = leans.Rests(who, side);
         if(spot.Thick <= 0 && spot.Points.Length < 12 && LeanSheet(spot.At, spot.Out) is var sheet) spot = spot with { Points = sheet.Points, Facing = sheet.Facing };
@@ -113,7 +115,7 @@ internal sealed class LeanPlans(Leans leans, LeanPoses poses, StandingBody stand
             lean.Round(spot.Thick, round);
             (wrist, f, n) = grips.For(LeanRoundHow(spot.Thick), form, knuckles, 1, 0).Hand(Own(spot.At - b.Shoulder), Own(lean.Along), Own(lean.Fingers), knuckles);
         } else {
-            if(LeanFingersFor(who, side, arm, spot, turn, goesOn) is not { } way) return null;
+            if(LeanFingersFor(who, side, arm, spot, turn, goesOn, near) is not { } way) return null;
             lean.Across(way);
             (wrist, f, n) = LeanWrist(Own(lean.At - b.Shoulder), Own(spot.Out), Own(lean.Fingers), knuckles, poses.LeanSoleFor(who, side, form));
             // what's there, as the hand has it
@@ -122,6 +124,7 @@ internal sealed class LeanPlans(Leans leans, LeanPoses poses, StandingBody stand
             bends = LeanHand.BendsOn(form, Array.ConvertAll(spot.Points, p => In(Own(p - b.Shoulder) - wrist) / knuckles), Array.ConvertAll(spot.Facing, w => In(Own(w))));
         }
         lean.Aim(b.Shoulder + World(wrist), World(f), World(n), bends);
+        if(standing == null) return lean;                  // (on somebody: from where you are - PeopleHands.cs)
         b = standing.ArmPlanned(who, side, b, lean, goesOn);
         // (its far side, from here: not through it)
         if(spot.Thick <= 0 && spot.Out.Y <= .5f && Vector3.Dot(b.Shoulder - spot.At, spot.Out) < (spot.Post == default ? .04f : -.04f) * b.Scale) lean.OnFarSide();

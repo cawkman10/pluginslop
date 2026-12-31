@@ -16,13 +16,24 @@ internal interface IPropConsent {
     bool LetIn { get; }
     bool Allows(nint who);
     bool MayHit(nint who, bool player = true, (string Uid, nint Owner)? from = null);
-    bool? Feed { get; }
+    /// <summary>What they hold to your lips. Null: you haven't said yet - you're being asked.</summary>
+    bool? Feed(nint who, bool drink);
 }
 
 internal sealed partial class Consents : IPropConsent {
     bool IPropConsent.LetIn => config.RpLetIn;
     bool IPropConsent.Allows(nint who) => config.RpLetIn && pairs.All.Any(r => r.Owner == who);
-    bool? IPropConsent.Feed => config.RpFed switch { 0 => null, 1 => true, _ => false };
+    bool? IPropConsent.Feed(nint who, bool drink) {
+        if(config.RpFed == 2) return false;
+        if(pairs.For(who) is not { } remote) return null;
+        if(config.RpFed == 1 || config.RpFedBy.Contains(remote.Uid)) return true;
+        switch(ConsentPrompt("prop", remote, pairs.NameOf(who), drink ? "wants to give you a sip." : "wants to give you a puff.")) {
+            case ConsentChoice.Once: return true;
+            case ConsentChoice.Always: config.RpFedBy.Add(remote.Uid); around.Save(); return true;
+            case ConsentChoice.Deny: return false;
+            default: return null;
+        }
+    }
 }
 
 // The scene times each offer. What we remember goes with the prop, even when it changes hands.
@@ -44,6 +55,7 @@ internal sealed partial class PropExchanges {
     internal void Told(long id, bool letsIn) => For(id).LetsIn = letsIn;
     internal bool LetsIn(long id) => exchanges.TryGetValue(id, out var one) && one.LetsIn;
 
+    internal bool Answered(long id) => exchanges.TryGetValue(id, out var one) && one.Answered;
     internal bool FirstAnswer(long id) {
         var one = For(id);
         if(one.Answered) return false;

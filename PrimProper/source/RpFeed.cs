@@ -98,18 +98,20 @@ internal sealed partial class PropSharing {
         foreach(var item in props.All.ToArray()) {
             if(scene.Fed(item.P.Id) is not { } fed) { props.Exchanges.EndFeed(item.P.Id); continue; }
             if(RpAwayFrom((nint)fed.To) || !RpMouthFree((nint)fed.To)) { scene.NotNow(item.P.Id); if(fed.To == me) RpSayShare(item.Key, -1, 1.6); continue; }
-            if(item.From.Length == 0 || fed.To != me || fed.Yes || consent.Feed is not { } yes || !props.Exchanges.FirstAnswer(item.P.Id)) continue;
+            if(item.From.Length == 0 || fed.To != me || fed.Yes || props.Exchanges.Answered(item.P.Id)) continue;
+            // (asked each frame till there's an answer: the question's only up for as long as it's asked)
+            if(consent.Feed((nint)item.P.Owner, item.P.Rig.Kind == "drink") is not { } yes || !props.Exchanges.FirstAnswer(item.P.Id)) continue;
             if(yes) RpYesPlease(item); else RpNoThanks(item);
         }
     }
 
     /// <summary>(Told by a pair) what they've begun is held to somebody's lips: how many so far, whether it goes on, how it's held.</summary>
-    internal static void RpFedHears(PropScene scene, long id, in RpMoreSaid tells, bool held) { if(scene.FedTo(id) != 0) scene.FeedUpto(id, tells.Fed, held, tells.FedSo); }
+    internal static void RpFedHears(PropScene scene, long id, in RpMoreSaid tells, bool held) { if(scene.FedTo(id) is not 0 and var to) scene.FeedUpto(id, tells.Fed, held, tells.FedSo, asked: SelfActor()?.Address == (nint)to); }
 }
 
 internal sealed partial class PropOffers {
     private static readonly (string Name, string Tip)[] RpFedNames = {
-        ("Ask me", "A button by what's held to your lips: yes, or no, thanks."),
+        ("Ask me", "A prompt each time: once, always for that person, or no."),
         ("Just let them", "Any of your pairs can give you a sip or a puff. You stop it with a right click."),
         ("Never", "They're told no by themselves."),
     };

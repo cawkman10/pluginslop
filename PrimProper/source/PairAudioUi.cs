@@ -90,6 +90,7 @@ internal sealed class PairAudioUi(Settings config, Consents consents, PairList p
             (enabled ? allowed : deny ? blocked : ask).Add(name);
         var emotes = p.PairEmotes ?? config.PairEmotes;
         Add("Pair Emotes", emotes == Settings.EmotePolicy.Allow, emotes == Settings.EmotePolicy.Deny);
+        Add("Touch", p.Touch, true);
         Add("Thrown items", p.Throws, true);
         Section("Allowed", allowed, FontAwesomeIcon.Check, Look.Good);
         Section("Ask first", ask, FontAwesomeIcon.QuestionCircle, Look.Wait);

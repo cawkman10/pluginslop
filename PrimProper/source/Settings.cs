@@ -51,6 +51,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool RpScreenCalm;                     // (...without anything on it moving about)
     public bool RpEarsOn = true, RpEarsAll = true; public float RpEars = 1;   // (...and your own ears: at all, the game's sounds too; how much. RpEars.cs. All: "RpEarsGame" in 0.1.1931, off there as it came)
     public List<Plugin.RpKeptMix> RpMixes = new();        // (drinks of your own: mixed and kept)
+    public HashSet<string> RpFedBy = new();      // (...whose you take without being asked, by their sync codes)
+    public bool RpFedAsks;                        // (the original's "just let them", brought over from there, put back to asking: once)
     public int RpFed;                             // (a sip, a puff out of a pair's hand: 0 you're asked, 1 they may, 2 never. RpFeed.cs)
     public bool RpLetIn = true;                   // (what you smoke, the glass you hold: your pairs may light it, pour into it. RpSharing.cs)
     public float RpBurnsFor = 6, RpTossStays = 6;  // (smokes that burn down: how long, in minutes; how long a tossed one lies there. RpTossing.cs)
@@ -99,6 +101,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool MeasuredSpots = true;          // (settings: Fit to each body) the breasts, butt, nipples, openings, shaft, tail and ears as APE measures them on the body (MeasuredBodies.cs)
     // grab with hands: your character reaches out with a hand (out of reach: the normal grab)
     public bool UseHands = true;
+    public bool TouchPeople = true;   // (a hand on somebody, a slap: TouchPicker.cs)
     public bool GrabObjects = true;   // (a hand on walls, tables, whatever's there: LeanPicker.cs)
     public bool GrabTwist = true; // (the upper body turns toward someone held off to the side / behind)
     // the thumb (all grips): where it points before it's curled onto the skin, and how it bends

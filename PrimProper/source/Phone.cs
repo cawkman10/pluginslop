@@ -13,7 +13,7 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 namespace GrabbySlappy;
 
 internal sealed partial class Holds {
-    internal bool HandBusy(int side) => ActingNow.Hands[side] is { Releasing: false };
+    internal bool HandBusy(int side) => ActingNow.Hands[side] is { Releasing: false } || SelfActor() is { } me && OnSomebody(me.Address, side);
 }
 
 /// <summary>Constants, grip geometry, and angle-unwrapping helpers for the handheld phone and selfie stick models.</summary>

@@ -20,13 +20,13 @@ public sealed partial class Plugin {
         var heldBar = new HeldWindows(() => 1ul << 32 | (uint)HashCode.Combine(quickBar.Draft != null, UiScale));
         Action rpProps = () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); propsFrame.Update(); };
         var held = new HeldStandIns();   // (whose phone or stick is in a hand this frame)
-        var quiet = new Quiet(config, pairs, phone, fight, leans, props, holds, crouching, tipsiness, pairEmotes);
+        var quiet = new Quiet(config, pairs, phone, fight, leans, props, holds, crouching, tipsiness, pairEmotes, touches);
         // (what a part goes by to be left out while there's nothing for it to do: FrameSteps.cs, Quiet.cs)
         Func<bool> never = () => quiet.Gpose, posing = () => Posing || quiet.Gpose, someProps = () => quiet.Props, someGames = () => quiet.Props || games.Owes.Any, somePhone = () => quiet.Phones || phoneBodies.Holders.Count > 0,
             someBody = () => quiet.Bodies || standing.Any || passedOut.Any, someHands = () => quiet.Hands || quiet.Swings || interaction.OverlayUp || grabbing.AnySwung, someFight = () => quiet.Fights || consents.FightAsked;
         var phoneWas = true;
         // (each worked out some thirty times a second and carried on in between, but where something needs every frame: Between.cs)
-        frames.Bones = new Between(() => !(quiet.Gpose || quiet.Fights || quiet.Hands || quiet.Bodies || phone.IsOut || standing.Any || passedOut.Any || interaction.OverlayUp || handleGhost.Lit || HiddenHead.Any || quiet.Signs && pairEmotes.CurrentDuo != null ||
+        frames.Bones = new Between(() => !(quiet.Gpose || quiet.Fights || quiet.Hands || quiet.Moves || phone.IsOut || standing.Any || passedOut.Any || interaction.OverlayUp || handleGhost.Lit || HiddenHead.Any || quiet.Signs && pairEmotes.CurrentDuo != null ||
             props.Games.Any() || games.HasYou || walker.HasYou || standIns.Count > 0 || mouseOwner.Dragging != null || !config.Enabled), () => quiet.Dangles, looseModels.Shown, (what, ex) => Log.Error(ex, $"{PluginInfo.PluginName}: {what} failed - worked out in every frame from now on."));
         frames.Calm = () => quiet.All && !faces.Any && !signs.Any && !standing.Any && !passedOut.Any && !walker.HasYou && !games.HasYou && !interaction.OverlayUp && !handleGhost.Lit && !mouseOwner.KeepsClicks && !mouseOwner.BlocksGrab && mouseOwner.Dragging == null &&
             !HiddenHead.Any && !soundPlayer.Any && standIns.Count == 0 && !heldFaces.Any && keys.Capturing == 0 && !consents.FightAsked && !phoneWas && config.IdleFace == 0 && signSelection.Mine.Kind == Gesture.None;
@@ -82,6 +82,7 @@ public sealed partial class Plugin {
                 new("limits", armsHeldBack.Apply, busy: posing),
                 new("hit by something", staggers.Apply, busy: () => staggers.Any),
                 new("tipsy late", standing.PoseLate, busy: someBody),
+                new("hands on people", touches.Place, touches.Clear, busy: () => touches.Any),   // (before the arms: where on them, as they're posed by now)
                 new("rp props: pose", propsFrame.Pose),
                 new("free elbows seen", () => grabbing.SeeFreeElbows(ownActors.HandsShown, interaction.OverlayUp), busy: someHands),
                 new("bodies measured", MeasuredBodies.Jiggled, busy: posing),
@@ -128,6 +129,7 @@ public sealed partial class Plugin {
                 new("pair emotes", pairEmotes.UpdateDuo, busy: () => quiet.Signs),
                 new("floor to copies", companions.CopyFloorToCopies, busy: never),
                 new("let go key", letGo.UpdateKey) { Always = true },
+                new("hand lock", handModes.UpdateHandLock) { Always = true },
                 new("fight", fightWindow.UpdateFight, busy: someFight),
                 new("gpose settings", gposeSession.UpdateGposeProfiles, busy: never),
                 new("crouch", crouchFrame.Update, busy: () => quiet.Bodies || crouchFrame.Held),
@@ -149,7 +151,7 @@ public sealed partial class Plugin {
                 new("game bars", games.Bars, games.Bars, busy: someGames), new("props to come", propsToCome, busy: never),   // (before the props: what's been downloaded is taken in this frame - PropFetch.cs)
                 new("rp props", FrameTime.WithBones(rpProps), props.Clear, busy: someProps),
                 new("rp tumble", FrameTime.WithBones(throwing.UpdateRpTumble), throwing.RpTumbleClear, busy: () => quiet.Props || throwing.Any),   // (on its own: one bad throw doesn't take everybody's props)
-                new("leans and tipsy", () => { leanFrame.UpdateLeans(games.Around.HasYou); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); }, () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }, busy: someBody),
+                new("leans and tipsy", () => { touches.Update(); leanFrame.UpdateLeans(games.Around.HasYou); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); }, () => { leans.Clear(); touches.Clear(); tipsiness.Forget(); standing.Clear(); }, busy: someBody),
                 new("passed out", FrameTime.WithBones(passedOut.Update), passedOut.Clear, busy: someBody),
                 new("sign handles", () => { handleGhost.BeginHandles(); signHandles.Draw();
                     ballGame.RpShoutsDrawn(static () => UiScale, Look.BigText); propHandles.Draw(throwing.RpTossAims(tipsyScreen) || throwing.RpThrowAims(propBubbles.Input, tipsyScreen), rpWindow.IsOpen, placeByGrab.ShownAt);
@@ -171,7 +173,7 @@ public sealed partial class Plugin {
                 new("game menus", () => { if(!GameGui.GameUiHidden) games.Menus(); }, busy: someGames),
                 new("windows", () => { if(GameGui.GameUiHidden || !frames.WindowsOpen()) return; heldWindows.Draw(drawWindows); }) { Always = true },
                 new("quick bar", () => { if(quickBar.Shown()) heldBar.Draw(quickBarView.Draw); else quickBarView.Draw(); }) { Always = true },   // (after the windows: something dragged from one is let go on it)
-                new("consent notifications", () => consents.CloseConsentToasts()) { Always = true },
+                new("consent notifications", () => consents.CloseConsentToasts()),
                 new("phone screen", phoneToolbar.Draw, phone.PutAway, busy: () => phoneWas || phone.IsOut) { Always = true }));
     }
 }

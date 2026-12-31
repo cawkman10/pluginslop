@@ -8,12 +8,17 @@ namespace GrabbySlappy;
 internal static partial class Look {
     internal static FontAwesomeIcon PermissionIcon(string name) => name switch {
         "Pair Emotes" => FontAwesomeIcon.UserFriends,
+        "Touch" => FontAwesomeIcon.HandPaper,
         "Thrown items" or "Throws" => FontAwesomeIcon.BaseballBall,
         _ => FontAwesomeIcon.UserShield,
     };
 
     internal static void ThrowsTip() {
         if(ImGui.IsItemHovered()) PluginTip.Text("Thrown items.\nOn: what they throw can hit you.\nOff: it goes past you. They aren't asked or told.");
+    }
+
+    internal static void TouchTip() {
+        if(ImGui.IsItemHovered()) PluginTip.Text("Touch.\nOn: they can put a hand on you or slap you. Never the bust or the pelvis, whatever plugin they have.\nOff: their hands don't land on you.");
     }
 
     internal static bool PermissionCheck(string label, FontAwesomeIcon icon, ref bool value) {
@@ -69,7 +74,8 @@ internal sealed class PairSettingsMenu(Settings config, PairList pairList, PairS
         ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Look.RaisedOver);
         ImGui.PushStyleColor(ImGuiCol.HeaderActive, Look.RaisedHeld);
         ImGui.TextDisabled("Permissions");
-        var changed = Toggle("Thrown items", ref choices.Throws);
+        var changed = Toggle("Touch", ref choices.Touch);
+        changed |= Toggle("Thrown items", ref choices.Throws);
         ImGui.Separator();
         changed |= PairEmoteOverride(ref choices.PairEmotes, width);
         ImGui.Separator();
@@ -103,7 +109,7 @@ internal sealed class PairSettingsMenu(Settings config, PairList pairList, PairS
         bool Toggle(string name, ref bool enabled) {
             var clicked = Row(name, Look.PermissionIcon(name), (enabled ? "Disable " : "Enable ") + name, enabled);
             if(clicked) enabled = !enabled;
-            Look.ThrowsTip();
+            if(name == "Touch") Look.TouchTip(); else Look.ThrowsTip();
             return clicked;
         }
 

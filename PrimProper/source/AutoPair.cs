@@ -198,7 +198,7 @@ internal sealed partial class PairList {
 
     /// <summary>Anything kept from them that everyone else gets, or paused, or a "no" of its own.</summary>
     private bool AutoPrefRefuses(AutoPairPref p) =>
-        p.Paused || p.PairEmotes is not (null or Settings.EmotePolicy.Allow) || !p.Throws;
+        p.Paused || p.PairEmotes is not (null or Settings.EmotePolicy.Allow) || !p.Throws || !p.TouchOk;
 
     /// <summary>An auto pair's own choices (their character's), if they're one - null otherwise.</summary>
     internal AutoPairPref? AutoPrefForUid(string uid) =>

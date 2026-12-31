@@ -6,11 +6,11 @@ using Dalamud.Interface.Utility;
 
 namespace GrabbySlappy;
 
-// Holding the key: a hand on the table, the wall, the rail under the mouse, a prop put down where it points, an elbow of yours swung. Nobody's body.
+// Holding the key: a hand on somebody or a slap (TouchPicker.cs), on the table, the wall, the rail under the mouse, a prop put down where it points, an elbow of yours swung.
 internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner mouseOwner, HandleScreen handleScreen, HandleGhost handleGhost,
     FreeArms freeArms, ActorSettings actorSettings, Dictionary<string, RemotePlayer>.ValueCollection pairs,
     Func<float> uiScale, Func<int, string> comboLabel, Grabbing.ShowTip showTip, Perf perf, TipsyScreen tipsyScreen,
-    PropDoings propDoings, Phone phone, Action<Vector2, bool> aimAtSurface) {
+    PropDoings propDoings, Phone phone, Action<Vector2, bool> aimAtSurface, TouchPicker people) {
     /// <summary>Nothing here is ever pressed on somebody.</summary>
     internal bool GrabPressed => false;
 
@@ -64,7 +64,11 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
         ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
         if(!elbow) {
             propDoings.RpFullSay();
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && config.UseHands)
+            var over = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+            // (somebody under the mouse, or in hand: them. Else what stands there)
+            bool somebody;
+            using(perf.Time("touch: under the mouse")) somebody = people.Update(mouse, now, over && !mouseOwner.Drags(MouseOwner.Kind.Lean), this, draw);
+            if(over && !somebody && config.UseHands)
                 using(perf.Time("lean: under the mouse")) aimAtSurface(mouse, input.GrabOn);
         }
         ImGui.End();
@@ -72,5 +76,5 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
 
     internal HandSlots OwnHands => holds.Own;
 
-    internal void EndGrab() => mouseOwner.End(MouseOwner.Kind.HoldElbow);
+    internal void EndGrab() { mouseOwner.End(MouseOwner.Kind.HoldElbow); people.End(); }
 }

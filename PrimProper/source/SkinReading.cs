@@ -376,6 +376,7 @@ internal static unsafe partial class SkinLibrary {
             cloud.HasTail = cloud.Vertices.Exists(v => v.Kind == ZoneKind.Tail);
             for(var i = 0; i < cloud.Vertices.Count; i++) cloud.Vertices[i].Index = i;
             cloud.RestGrid = MakeRestGrid(cloud);
+            _ = cloud.Blocks;
             if(cloud.Vertices.Exists(v => v.OldRest is { } old && CubeKey(old, RestGridSize) != CubeKey(v.Rest, RestGridSize)))
                 cloud.WireGrid = MakeRestGrid(cloud, true);
             cloud.Note = $"Drawn as race {cloud.Race:0000} ({cloud.RaceFrom}).\nUsing: {string.Join(", ", kept)}.\n" + string.Join("\n", report);

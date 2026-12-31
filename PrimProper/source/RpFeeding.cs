@@ -57,6 +57,8 @@ public sealed partial class PropScene
     {
         Reason="";
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Side is not {} side||p.Placed)return Reject("Hold it in a hand");
+        // (a pair's, whatever they say it is: one there's no holding to anybody's lips)
+        if(p.Rig.Kind=="drink"?p.Rig.Spout.Length!=0||p.Rig.Rim.Length<3||p.Rig.Wall.Length==0:p.Rig.Kind is not ("smoke" or "vape")||p.Rig.Mouth.Length<3)return Reject("Not that");
         if(!sure&&!Feeds(p))return Reject(p.Rig.Kind=="smoke"?"Light it first":p.Rig.Kind=="drink"?"There's nothing in it":"Not that");
         if(actor==to||!actors.TryGetValue(actor,out var a)||!actors.TryGetValue(to,out var b))return Reject("Nobody there");
         if(p.Busy||jobs.Any(j=>j.P.Owner==actor))return Reject("Finish the current gesture first");
@@ -99,12 +101,13 @@ public sealed partial class PropScene
         return false;
     }
     /// <summary>(A pair's) how many they're at over there, and whether it's held on to.</summary>
-    internal void FeedUpto(long id,int goes,bool hold,int pick)
+    internal void FeedUpto(long id,int goes,bool hold,int pick,bool asked=false)
     {
         foreach(var j in jobs)if(j.P.Id==id&&j.Feeds is {} f)
         {
             if(f.Pick<0&&pick>=0&&pick<FeedPicks)f.Pick=pick;
-            if(goes>0&&double.IsNaN(f.Yes))f.Yes=clock;
+            // (held to you, and you haven't said yes: how far they've got with it is no yes of yours)
+            if(double.IsNaN(f.Yes)){if(goes>0&&asked)return;if(goes>0)f.Yes=clock;}
             // (come in late: at the one they're at)
             if(goes>f.Told){f.Told=goes;if(!f.On)f.Goes=Math.Max(f.Goes,goes-1);}
             if(goes>=f.Goes)j.Held=hold;

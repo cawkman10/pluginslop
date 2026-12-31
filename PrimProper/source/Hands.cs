@@ -64,11 +64,14 @@ internal sealed partial class Holds {
         internal TValue? GetValueOrDefault(TKey key) => all.GetValueOrDefault(key);
     }
 
+    /// <summary>That hand's on a person (PeopleHands.cs).</summary>
+    internal Func<nint, int, bool> OnSomebody { private get; set; } = static (_, _) => false;
     internal HandSlots Own => handsOwn;
     internal Acting ActingNow => Acting.Current ?? new Acting(handsOwn);
 
     /// <summary>That hand's on someone: a prop in it is out of the way till it's back.</summary>
     internal bool Stowed(nint who, int side) {
+        if(OnSomebody(who, side)) return true;
         var held = SelfActor()?.Address == who ? ActingNow.Hands : pairs.For(who)?.Hands;
         return held != null && held[side] is { Releasing: false };
     }
@@ -314,18 +317,34 @@ internal sealed partial class Keys {
 }
 
 /// <summary>Manages toggleable hand grab modes: up/down group mirror and persistent hand lock.</summary>
-internal sealed class HandModes(Holds holds, Leans leans, Action forgetHandPress) {
+internal sealed class HandModes(Settings config, Keys keys, Holds holds, Leans leans, Func<PeopleHands> touches, Action forgetHandPress) {
     // ---------------------------------------------------------------- hand lock
 
     private bool handLock;          // your hands stay where they hold, mouse or not, until the key is pressed again
 
     internal bool Locked => handLock;
 
+    /// <summary>The hand lock key: on (the hands on something now stay), or off again (they let go).</summary>
+    internal void UpdateHandLock() {
+        var pressed = keys.Pressed(KeyList.HandLock);
+        // (a press in combat stays used up, even if the key's still down when that ends)
+        if((handLock || pressed) && (!config.Enabled || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat])) {
+            if(handLock) Unlock();
+            return;
+        }
+        if(!pressed) return;
+        if(handLock) Unlock(); else handLock = true;
+    }
+
+    /// <summary>All of it's over with, nothing left to let go of.</summary>
+    internal void Forget() => handLock = false;
+
     internal void LetGo() { if(handLock) Unlock(); }
 
     internal void Unlock() {
         handLock = false;
         leans.LetGo();
+        touches().LetGo();
         foreach(var hold in holds.ActingNow.Hands) if(hold is { Test: false }) hold.LetPartGo();
         ReleaseHands(locked: true);
         forgetHandPress();

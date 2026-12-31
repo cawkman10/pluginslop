@@ -71,6 +71,9 @@ internal sealed class RemotePlayer {
     internal struct GrabsSide {
         public GrabsSide() { }
         internal readonly float[] FreeSwing = new float[2];   // (their elbows, by hand: ElbowHandle.cs, FreeElbow.cs)
+        internal readonly TouchSaid?[] Touch = new TouchSaid?[2];   // (their hands on people: PeopleHands.cs)
+        internal readonly int[] Slapped = new int[2];          // (...the last slap of each that's been shown)
+        internal readonly double[] TouchTried = new double[2];
         internal bool GrabTwist = true;                        // (they turn toward what they grab)
         internal TrunkLean Lean;                               // (their upper body leant for a told arm, "nl")
     }

@@ -143,6 +143,7 @@ internal sealed class PairPermissionsWindow(Settings config, PairRoster pairRost
         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) draft.Muted = null;
         if(ImGui.IsItemHovered()) PluginTip.Show(null, "Only affects what you hear.", (muted ? "Unmute" : "Mute", "LMB"), ("Restore default", "RMB"));
         ImGui.Spacing();
+        Option("Touch", ref draft.Touch);
         Option("Thrown items", ref draft.Throws);
         ImGui.Separator();
         menu.PairEmoteOverride(ref draft.PairEmotes, footerWidth);

@@ -8,6 +8,7 @@ public sealed partial class Plugin {
     /// <summary>Who writes your state, in the order the words have (StateOut.cs): a new one last. What a word that isn't there means to a pair, and
     /// whether it may be left out: StateTrim.cs.</summary>
     private StateOut MakeStateOut() => new([
+        new("hands", touches.State),   // (first, and always said: without "h" an original doesn't read the state)
         new("no", refusals.State),
         new("touch", consents.Touch.State),
         new("lean", () => arms.ArmLeanState(hands)),
@@ -33,7 +34,8 @@ public sealed partial class Plugin {
 
     private StateIn MakeStateIn() => new([
         // (what they agree to, what they refuse and their letting go: before anything else)
-        new("asks", refusals.Receive),
+        new("hands", PeopleHands.Receive),
+        new("asks", (r, d) => refusals.Receive(r, d, touches)),
         new("touch", consents.Touch.ReceiveTouch),
         new("pair emote", (r, d) => {
             r.Emote.Duo = ReceiveDuo(d, r.Emote.Duo, serverLink.Replaying);

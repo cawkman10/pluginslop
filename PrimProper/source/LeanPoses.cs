@@ -85,7 +85,7 @@ internal sealed class LeanPoses(Settings config, Grips grips, MouseOwner mouseOw
         Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), b.Outward);
         var dt = Math.Clamp(lastDt, 0, .1f);
         // (their eyes on it as the hand goes there, as it's slid)
-        if(!lean.Shown || mouseOwner.Owns(MouseOwner.Kind.Lean, who, side)) propFaces.Heads.LookAt(who, lean.At, lean.Shown ? .3f : 1.1f);
+        if(lean.Slap == null && !lean.Shown || mouseOwner.Owns(MouseOwner.Kind.Lean, who, side)) propFaces.Heads.LookAt(who, lean.At, lean.Shown ? .3f : 1.1f);
         var anew = !lean.Shown;
         var far = lean.EaseOnto(dt);
         // (a way to go: lifted off it, not dragged through what stands there. Coming off: off it first)

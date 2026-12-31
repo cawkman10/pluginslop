@@ -178,6 +178,21 @@ internal sealed class LeanHand {
         return shape;
     }
 
+    // ---- on somebody (PeopleHands.cs): it goes with them
+    /// <summary>Where it lies as they're posed now: with them at once, over to another spot of theirs as ever.</summary>
+    internal void Ride(Vector3 at, Vector3 out_, Vector3 fingers, Vector3 along) {
+        if(!float.IsFinite(at.LengthSquared() + out_.LengthSquared() + fingers.LengthSquared())) return;
+        var by = at - At;
+        if(Shown) ShownAt += by;
+        Wrist += by;
+        (At, Out, Fingers, Along) = (at, SafeNormal(out_, Out), SafeNormal(fingers, Fingers), along == Vector3.Zero ? Along : SafeNormal(along, Along));
+        if(Slap != null) (ShownAt, ShownOut, ShownFingers, ShownAlong, Shown) = (At, Out, Fingers, Along, true);
+    }
+    /// <summary>A slap: the arm's swung back from the spot, not brought to it.</summary>
+    internal SlapSwing? Slap { get; private set; }
+    internal void NoSlap() { Slap = null; LetGo(); }
+    internal void Swings(SlapSwing swing) { Slap = swing; Bends.CopyTo(shownBends, 0); }
+
     internal void OutOfReach(bool far, float dt) {
         farFor = far ? farFor + dt : 0;
         if(farFor > .25f) LetGo();

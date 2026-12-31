@@ -90,6 +90,7 @@ public sealed partial class Plugin {
 
         // ---- what's remembered of who was there, and what's ours in the world
         new("hands", () => holds.ClearHands(hands), LoggedOut),
+        new("hands on people", touches.Clear, Unloaded, TurnedOff, LoggedOut),
         new("tipsy", () => { tipsiness.Clear(); standing.Clear(); }, LoggedOut),
         new("partners", holds.ClearPartners, LoggedOut),
         new("gpose hands", holds.ClearOthers, LoggedOut),

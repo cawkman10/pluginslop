@@ -1,10 +1,10 @@
 # Prim & Proper
 
-A safe-for-work fork of [Slappy & Grabby](https://github.com/CandyAppleUwU/SlappyGrabby) 0.2.56: games, phone, dangling, faces, hand signs, RP props and
-statuses. It syncs with people who use the original, over the original's server.
+A safe-for-work fork of [Slappy & Grabby](https://github.com/CandyAppleUwU/SlappyGrabby) 0.2.56: games, phone, dangling, faces, hand signs, RP props,
+statuses, and slapping and grabbing that stays off the chest and hips. It syncs with people who use the original, over the original's server.
 
-Changed from the original on 31 December 2026: the 18+ features, grabbing, carrying, kissing, hugging, leashes and statistics were cut out (requests for
-them are declined), the windows were redrawn, settings are copied over from the original on the first start, and frame times and memory use were brought
+Changed from the original on 31 December 2026: the 18+ features, carrying, kissing, hugging, leashes and statistics were cut out (requests for
+them are declined), hands on people were rewritten so they never go on the bust, pelvis or thighs, the windows were redrawn, settings are copied over from the original on the first start, and frame times and memory use were brought
 down. This isn't the original authors' plugin: please don't ask them for help with it.
 
 The prop models are downloaded from the original's releases the first time they're needed, as the original does.

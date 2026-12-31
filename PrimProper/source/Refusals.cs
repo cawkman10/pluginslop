@@ -6,9 +6,9 @@ using System.Text.Json;
 
 namespace GrabbySlappy;
 
-/// <summary>Pairs may have the full plugin, and nothing of its hands, hugs, carrying, leashes, kisses or 18+ side is in this one. They're told no in the
-/// full plugin's own words, so that nobody's left waiting for an answer: touch and fluids are off for everyone, always, and whoever asks for
-/// something else gets a no for as long as they ask and a moment longer.</summary>
+/// <summary>Pairs may have the full plugin, and nothing of its hugs, hand holding, carrying, leashes, kisses or 18+ side is in this one. They're told no in the
+/// full plugin's own words, so that nobody's left waiting for an answer: fluids are off for everyone, always, whoever asks for something else gets a
+/// no for as long as they ask and a moment longer - and so does, for any touch, a hand on the bust or the pelvis.</summary>
 internal sealed class Refusals(Pairs pairs, PairRoster roster) {
     private const int Longer = 15000;   // (ms: past this a no is taken back, as the full plugin does it)
     private const int Most = 8;         // (no more names than this are read)
@@ -17,8 +17,7 @@ internal sealed class Refusals(Pairs pairs, PairRoster roster) {
     private readonly Dictionary<(string Word, string Uid), long> until = new();
 
     internal void State(StringBuilder text) {
-        // ("h": what your hands hold, never anything. It has to be there: without it the whole state isn't read)
-        text.Append(",\"h\":[],\"tx\":[\"*\"],\"nfl\":[\"*\"]");
+        text.Append(",\"nfl\":[\"*\"]");
         var now = Environment.TickCount64;
         foreach(var (word, code) in Words) {
             var count = 0;
@@ -33,10 +32,16 @@ internal sealed class Refusals(Pairs pairs, PairRoster roster) {
     }
 
     /// <summary>What a pair asks you for, out of their state.</summary>
-    internal void Receive(RemotePlayer remote, JsonElement d) {
+    internal void Receive(RemotePlayer remote, JsonElement d, PeopleHands touches) {
         var mine = Presence.MyIdent();
         if(mine.Length == 0) return;
-        Asks("hn", Any(d, "hq", roster.Uid) || To(d, "h", mine));
+        Asks("hn", Any(d, "hq", roster.Uid) || HandHeld(d, mine));
+        // (a hand of theirs where none goes here: their Touch is off till it's been away from there a while)
+        if(touches.Oversteps(d, mine)) {
+            var now = Environment.TickCount64;
+            if(!overstepped.ContainsKey(remote.Uid)) foreach(var (uid, till) in overstepped) if(till < now) overstepped.Remove(uid);
+            overstepped[remote.Uid] = now + Longest;
+        }
         Asks("ln", To(d, "ll", mine));
         Asks("cyn", First(d, "cys", mine));
         Asks("kyn", At(d, "ks", 0, mine));
@@ -51,8 +56,17 @@ internal sealed class Refusals(Pairs pairs, PairRoster roster) {
         }
     }
 
+    /// <summary>They've had a hand on you where nobody's goes: told no for all of it, a while.</summary>
+    internal bool Overstepped(string uid) => overstepped.TryGetValue(uid, out var till) && till > Environment.TickCount64;
+    private readonly Dictionary<string, long> overstepped = new();
+    private const int Longest = 60000;
+
+    /// <summary>A hand holding yours.</summary>
+    private static bool HandHeld(JsonElement d, string mine) => List(d, "h") is { } list && list.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.Object && e.TryGetProperty("to", out var to) && Is(to, mine) &&
+        Int(e, "z", -1) is var zone && (uint)zone < (uint)ZoneDef.All.Length && ZoneDef.All[zone].Kind == ZoneKind.Hand);
+
     internal void Forget(string uid) { foreach(var (word, _) in Words) until.Remove((word, uid)); }
-    internal void Clear() => until.Clear();
+    internal void Clear() { until.Clear(); overstepped.Clear(); }
 
     private static bool Is(JsonElement one, string who) => one.ValueKind == JsonValueKind.String && who.Length > 0 && one.ValueEquals(who);
     private static JsonElement? List(JsonElement d, string word) => d.TryGetProperty(word, out var list) && list.ValueKind == JsonValueKind.Array ? list : null;

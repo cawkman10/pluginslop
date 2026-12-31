@@ -57,6 +57,8 @@ public sealed partial class Plugin : IDisposable {
     private readonly Names names;
     private readonly Consents consents;
     private readonly Refusals refusals;
+    private readonly PeopleHands touches;
+    private readonly TouchPicker touchPicker;
     private readonly SkinNow skinNow;
     private readonly Arms arms;
     private readonly ArmsAhead armsAhead;
@@ -234,14 +236,15 @@ public sealed partial class Plugin : IDisposable {
         holds = new Holds(pairs, static _ => { }, static _ => { },
             static _ => { });
         leans = new Leans(mouseOwner, SelfActor);
-        handModes = new HandModes(holds, leans, static () => { });
+        handModes = new HandModes(config, keys, holds, leans, () => touches!, static () => { });
         Func<nint, bool> localOne = who => ownActors!.IsLocal(who);
         actorSettings = new ActorSettings(mainConfig, scene, pairs, static (_, _) => false,
             static _ => { });
         names = new Names(pairs, actorSettings, static _ => false, () => ownActors!.Shown);
-        var participants = new Consents.Participants(pairs, pairRoster, devKey, names, localOne);
+        var participants = new Consents.Participants(pairs, pairRoster, devKey, names, localOne, Save);
         consents = new Consents(mainConfig, pairs, pairRoster, pairList, participants);
         refusals = new Refusals(pairs, pairRoster);
+        consents.Touch.Overstepped = refusals.Overstepped;
         weaponFollow = new WeaponFollow(perf.Time, ex => frames!.Lists?.Bones.Say("weapons couldn't be noted", "weapons", ex));
 
         // ---- faces, crouching, kisses, what's counted and recorded
@@ -392,7 +395,7 @@ public sealed partial class Plugin : IDisposable {
         propGhost = new PropGhost(config, propPack, Ghosts, overlay, surfaceLook, leanView);
         leanPoses = new LeanPoses(config, grips, mouseOwner, propFaces, leans);
         propHands = new PropHands(props, propFaces, propEffects, faces, leaning, tipsiness, grips, handPoser, placedHands, toyPosing, () => standing!, () => config,
-            new(leans, leanPoses, leanView),
+            new(leans, leanPoses, leanView, () => touches!),
             (who, side) => throwing!.RpFollows(who, side),
             new(holds.Stowed, flameDrag.RpDraggedBy, (who, side) => phoneInHand!.In(who, side), (who, side) => phoneInHand!.Carry(who, side), phonePoser.StartAfterPhone, phonePoser.RememberAfterPhone, scene.Posed.Has, handPoser.PoseSignFingers, CurrentTransform,
                 (who, cloud, points, keep, which) => SkinPointsNow(who, cloud, points, which: which, keep: keep)));
@@ -445,13 +448,19 @@ public sealed partial class Plugin : IDisposable {
             }, () => RpClock);
         }
         leanPlans = new LeanPlans(leans, leanPoses, standing, propHands, grips);
+        // (hands on people: from where you stand, the props' arms)
+        var tugs = new TailTugs(handFrame);
+        touches = new PeopleHands(mainConfig, pairs, consents, props, propPack, propHands, leanPoses, new LeanPlans(leans, leanPoses, null, propHands, grips), skinNow, leans, tugs, staggers, soundPlayer);
+        holds.OnSomebody = touches.Holds;
+        touches.Cleared = () => { touchPicker!.Drop(); handModes.Forget(); };
+        touchPicker = new TouchPicker(mainConfig, touches, propDoings, handModes, skinNow, who => pairRoster.IsPair(who) || devKey.StrangersTest || localOne(who), () => UiScale);
         leanAgain = new LeanAgain(leans, props, holds, propHands, propDoings, standing, phone);
         tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, soundPlayer, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phone.IsOut && phone.Mode != 2, () => GameGui.GameUiHidden && InCutscene), Ghosts.GhostHostReady, () => RpClock);
 
         // ---- grabbing, following, and what of it pairs hear
         grabbing = new Grabbing(config, holds, mouseOwner, handleScreen, handleGhost, freeArms, actorSettings, pairs.All,
             () => UiScale, ComboLabel, PluginTip.Show, perf, tipsyScreen, propDoings, phone,
-            (mouse, grabOn) => { if(!placeByGrab!.Place(mouse) && grabOn) leanPicker!.LeanHover(mouse); });   // (the group key alone can still put a prop down)
+            (mouse, grabOn) => { if(!placeByGrab!.Place(mouse) && grabOn) leanPicker!.LeanHover(mouse); }, touchPicker);   // (the group key alone can still put a prop down)
         interaction = new Interaction(config, keys, grabbing, phone, () => frames.HandsRunning);
         legHandles = new LegHandles(mouseOwner, handleScreen, handleGhost, grabbing, pairs, () => UiScale, PluginTip.Show);
         leanPicker = new LeanPicker(config, leans, leanAgain, leanPlans, leanView, standing, props, propPack, propHands, surfaceLook, overlay, Ghosts,
@@ -475,6 +484,8 @@ public sealed partial class Plugin : IDisposable {
         if(!ArmFewCores()) Log.Warning("[arm] APE's own number of cores kept");
         pairList.GiveAutoPrefsCodes();
         consents.AutoPrefsFollow();
+        // (the original's "just let them" may have come along with its settings: here you're asked till you say otherwise)
+        if(!config.RpFedAsks) { config.RpFedAsks = true; if(config.RpFed == 1) config.RpFed = 0; Save(); }
 
         // ---- the windows, and the commands behind them
         var bindings = new KeyBindings(mainConfig, keys, Save);
@@ -493,6 +504,7 @@ public sealed partial class Plugin : IDisposable {
         windows.AddWindow(optionsWindow);
         // (who lets go when everything's let go of, in this order: tests/StopAll/order.txt)
         letGo.Add("hands leaning on something", leans.LetGo);
+        letGo.Add("hands on people", touches.LetGo);
         letGo.Add("a grab", grabbing.EndGrab);
         letGo.Add("elbows swung by hand", grabbing.FreeElbowsLetGo);   // (back to the animation's)
 
