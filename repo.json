@@ -3,8 +3,8 @@
     "Author": "cawkman10",
     "Name": "Go Home",
     "InternalName": "GoHome",
-    "AssemblyVersion": "1.1.0.0",
-    "Description": "Hides world visitors, data center travelers, or both. Friends and party members still show up, and it does nothing in duties.\n\n/gohome to open.",
+    "AssemblyVersion": "1.2.0.0",
+    "Description": "Hides Wanderers, Travelers and Voyagers, pick any. Friends and party members still show up, and it does nothing in duties.\n\n/gohome to open.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/cawkman10/pluginslop",
     "Tags": [
@@ -22,10 +22,10 @@
     "IconUrl": "https://raw.githubusercontent.com/cawkman10/pluginslop/main/icons/gohome.png",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://github.com/cawkman10/pluginslop/releases/download/GoHome-1.1.0.0/GoHome.zip",
-    "DownloadLinkUpdate": "https://github.com/cawkman10/pluginslop/releases/download/GoHome-1.1.0.0/GoHome.zip",
-    "DownloadLinkTesting": "https://github.com/cawkman10/pluginslop/releases/download/GoHome-1.1.0.0/GoHome.zip",
-    "LastUpdate": 1798731408,
+    "DownloadLinkInstall": "https://github.com/cawkman10/pluginslop/releases/download/GoHome-1.2.0.0/GoHome.zip",
+    "DownloadLinkUpdate": "https://github.com/cawkman10/pluginslop/releases/download/GoHome-1.2.0.0/GoHome.zip",
+    "DownloadLinkTesting": "https://github.com/cawkman10/pluginslop/releases/download/GoHome-1.2.0.0/GoHome.zip",
+    "LastUpdate": 1798731692,
     "DownloadCount": 0
   },
   {
