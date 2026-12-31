@@ -1,0 +1,60 @@
+[
+  {
+    "Author": "cawkman10",
+    "Name": "Go Home",
+    "InternalName": "GoHome",
+    "AssemblyVersion": "1.1.0.0",
+    "Description": "Hides world visitors, data center travelers, or both. Friends and party members still show up, and it does nothing in duties.\n\n/gohome to open.",
+    "ApplicableVersion": "any",
+    "RepoUrl": "https://github.com/cawkman10/pluginslop",
+    "Tags": [
+      "players",
+      "hide",
+      "visibility"
+    ],
+    "DalamudApiLevel": 15,
+    "LoadRequiredState": 0,
+    "LoadSync": false,
+    "CanUnloadAsync": false,
+    "LoadPriority": 0,
+    "Punchline": "Hides people visiting from other worlds.",
+    "AcceptsFeedback": true,
+    "IconUrl": "https://raw.githubusercontent.com/cawkman10/pluginslop/main/icons/gohome.png",
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "DownloadLinkInstall": "https://github.com/cawkman10/pluginslop/releases/download/GoHome-1.1.0.0/GoHome.zip",
+    "DownloadLinkUpdate": "https://github.com/cawkman10/pluginslop/releases/download/GoHome-1.1.0.0/GoHome.zip",
+    "DownloadLinkTesting": "https://github.com/cawkman10/pluginslop/releases/download/GoHome-1.1.0.0/GoHome.zip",
+    "LastUpdate": 1798731408,
+    "DownloadCount": 0
+  },
+  {
+    "Author": "cawkman10 (original by CandyApple, AdysonLN, link-0402)",
+    "Name": "Selfie NoSlappy",
+    "InternalName": "PhoneSelfie",
+    "AssemblyVersion": "1.1.1.0",
+    "Description": "The phone from Slappy & Grabby and nothing else. No syncing, no slapping.\n\n/selfie to take it out, hold Space to take a picture. Needs Penumbra.\n\nUnofficial, so don't bug the Slappy devs about it.",
+    "ApplicableVersion": "any",
+    "RepoUrl": "https://github.com/cawkman10/pluginslop",
+    "Tags": [
+      "camera",
+      "selfie",
+      "screenshot",
+      "photo"
+    ],
+    "DalamudApiLevel": 15,
+    "LoadRequiredState": 0,
+    "LoadSync": false,
+    "CanUnloadAsync": false,
+    "LoadPriority": 0,
+    "Punchline": "Just the selfie phone from Slappy & Grabby.",
+    "AcceptsFeedback": false,
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "DownloadLinkInstall": "https://github.com/cawkman10/pluginslop/releases/download/SelfieNoSlappy-1.1.1.0/SelfieNoSlappy.zip",
+    "DownloadLinkUpdate": "https://github.com/cawkman10/pluginslop/releases/download/SelfieNoSlappy-1.1.1.0/SelfieNoSlappy.zip",
+    "DownloadLinkTesting": "https://github.com/cawkman10/pluginslop/releases/download/SelfieNoSlappy-1.1.1.0/SelfieNoSlappy.zip",
+    "LastUpdate": 1798731408,
+    "DownloadCount": 0
+  }
+]

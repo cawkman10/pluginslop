@@ -1,0 +1,21 @@
+{
+  "Author": "cawkman10 (original by CandyApple, AdysonLN, link-0402)",
+  "Name": "Selfie NoSlappy",
+  "InternalName": "PhoneSelfie",
+  "Punchline": "Just the selfie phone from Slappy & Grabby.",
+  "Description": "The phone from Slappy & Grabby and nothing else. No syncing, no slapping.\n\n/selfie to take it out, hold Space to take a picture. Needs Penumbra.\n\nUnofficial, so don't bug the Slappy devs about it.",
+  "ApplicableVersion": "any",
+  "Tags": [
+    "camera",
+    "selfie",
+    "screenshot",
+    "photo"
+  ],
+  "DalamudApiLevel": 15,
+  "LoadRequiredState": 0,
+  "LoadSync": false,
+  "CanUnloadAsync": false,
+  "LoadPriority": 0,
+  "AcceptsFeedback": false,
+  "RepoUrl": "https://github.com/cawkman10/pluginslop"
+}
