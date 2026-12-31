@@ -29,7 +29,7 @@ internal static class SharpFonts {
     private static int inUseFrame = -1;
     // (...and as long as a window may be left as it was drawn with them - HeldWindows.cs: its letters are looked up in their picture)
     private static readonly Queue<(ILockedImFont Font, long At)> wereInUse = new();
-    private const long LeftFor = 200;
+    private const long LeftFor = 400;   // (HeldWindows.Seldom, and some)
     // (made, not drawn yet: logged the first time it's drawn, when its glyphs are all in)
     private static readonly Dictionary<IFontHandle, string> unlogged = new();
     // (the zooms being drawn, innermost on top: whether a font was pushed, the window's font scale, the font's step)

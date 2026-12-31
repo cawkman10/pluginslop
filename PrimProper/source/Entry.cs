@@ -19,7 +19,7 @@ namespace GrabbySlappy;
 public sealed class Entry : IDalamudPlugin {
     internal const string OriginalInternalName = "GrabbySlappy";
     private const string Command = "/proper";
-    private const long LookEvery = 700;   // (ms)
+    private const long LookEvery = 700, LookSeldom = 10_000;   // (ms: waiting for the original to go - or ours running: Dalamud tells when that's needed)
 
     private readonly object gate = new();
     private readonly WindowSystem windows = new("PrimProperNotice");
@@ -30,19 +30,22 @@ public sealed class Entry : IDalamudPlugin {
     private int offFor;          // (looks in a row the original wasn't there: it's given one to finish unloading)
     private bool ended;          // (it ran, and has been stopped: what's static in it can't be started twice)
     private bool disposed;
+    private volatile bool asked;   // (the menu's been asked for while it was still starting)
+    private volatile bool changed; // (plugins were turned on or off)
 
     public Entry(IDalamudPluginInterface pluginInterface) {
         if(pluginInterface.Create<Services>() == null) throw new InvalidOperationException("Couldn't load Dalamud's services.");
         notice = new Notice();
         windows.AddWindow(notice);
         Commands.AddHandler(Command, new((_, args) => { if(running != null && args.Trim().Length > 0) Commands.ProcessCommand("/slappy " + args); else Open(); }) { HelpMessage = "Open Prim & Proper. Takes the same words as /slappy, which works too." });
+        Interface.ActivePluginsChanged += PluginsChanged;
         if(OriginalOn()) {
             Hold();
             Framework.Update += Look;
             return;
         }
         // (it didn't load: Dalamud says so. The original's settings couldn't be taken over: the notice does, and what can be done)
-        try { Start(); } catch(CarryOver.Trouble ex) { NotCarried(ex); } catch { Commands.RemoveHandler(Command); throw; }
+        try { Start(); } catch(CarryOver.Trouble ex) { NotCarried(ex); } catch { Interface.ActivePluginsChanged -= PluginsChanged; Commands.RemoveHandler(Command); throw; }
         if(running == null && !holding) Hold();   // (the original came on meanwhile)
         Framework.Update += Look;
     }
@@ -57,8 +60,9 @@ public sealed class Entry : IDalamudPlugin {
         if(OriginalOn()) return;   // (back on meanwhile: Look sees to it)
         var made = new Plugin();
         lock(gate) {
-            if(!disposed) { running = made; return; }
+            if(!disposed) running = made;
         }
+        if(running == made) { if(asked) made.OpenMain(); asked = false; return; }
         made.Dispose();
     }
 
@@ -99,8 +103,10 @@ public sealed class Entry : IDalamudPlugin {
     }
 
     private void Look(IFramework framework) {
-        if(Environment.TickCount64 < lookAt || !starting.IsCompleted) return;
-        lookAt = Environment.TickCount64 + LookEvery;
+        var now = Environment.TickCount64;
+        if(now < lookAt && !changed || !starting.IsCompleted) return;
+        changed = false;
+        lookAt = now + (running != null ? LookSeldom : LookEvery);
         var on = OriginalOn();
         notice.OriginalOn = on;
         if(running != null) {
@@ -132,9 +138,10 @@ public sealed class Entry : IDalamudPlugin {
     private volatile bool failed;
 
     private void Open() {
-        if(running is { } on) on.OpenMain(); else OpenNotice();
+        if(running is { } on) on.OpenMain(); else { asked = !holding; OpenNotice(); }
     }
     private void OpenNotice() => notice.IsOpen = true;
+    private void PluginsChanged(IActivePluginsChangedEventArgs what) => changed = true;
     private void DrawNotice() {
         var skin = GrabbySlappy.Look.Skin.Push();
         try { windows.Draw(); } finally { skin.Pop(); }
@@ -144,6 +151,7 @@ public sealed class Entry : IDalamudPlugin {
         Plugin? was;
         lock(gate) disposed = true;
         Framework.Update -= Look;
+        Interface.ActivePluginsChanged -= PluginsChanged;
         // (still being made: waited for, or it'd be made with Dalamud's services gone. It waits for nothing of the game's thread itself.
         // Longer than that: it ends itself as soon as it's there)
         try { starting.Wait(15_000); } catch(AggregateException) { }

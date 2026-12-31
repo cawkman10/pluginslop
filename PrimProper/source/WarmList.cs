@@ -52,7 +52,7 @@ internal static class WarmList {
             // Warm feature entry points, callbacks and shared static helpers. Private instance
             // helpers behind a feature can wait until it runs. Keep nested state machines intact.
             var optional = type.Name.EndsWith("Window", StringComparison.Ordinal) || type.Name.EndsWith("Commands", StringComparison.Ordinal);
-            var defer = plugin && !type.IsNested && !FrameHelpers(type.Name);
+            var defer = plugin && !type.IsNested && !FrameHelpers(type.Name) && !Menu(type);
             foreach(var method in type.GetMethods(all)) {
                 if(defer && method.IsPrivate && !method.IsVirtual &&
                    (optional || !method.IsStatic && !method.IsSpecialName && !method.Name.StartsWith('<'))) continue;
@@ -82,6 +82,24 @@ internal static class WarmList {
                 if(!method.IsGenericMethodDefinition && !method.Name.Contains('.') && !ColdHelper(definition, method.Name)) Made(method, type);
         }
         return found;
+    }
+
+    /// <summary>What the main window's drawn with goes to the front. How many that is.</summary>
+    internal static int MenuFirst(List<(MethodBase Method, RuntimeTypeHandle[]? With)> methods) {
+        var first = methods.FindAll(m => Menu(m.Method.DeclaringType));
+        var rest = methods.FindAll(m => !Menu(m.Method.DeclaringType));
+        methods.Clear();
+        methods.AddRange(first);
+        methods.AddRange(rest);
+        return first.Count;
+    }
+
+    private static readonly HashSet<string> MenuTypes = ["SettingsWindow", "MainPanel", "MainTiles", "MainSection", "MainLayout", "Look", "SharpFonts", "HeldWindows", "UiTidy", "UiFonts",
+        "UiPictures", "WindowScale", "Toggles", "RightNow", "CommandTable", "Moment", "QuickBar", "KeyBindings", "KeyList", "Keys", "PairListView", "PairRoster", "PairList", "SyncToolbar",
+        "ServerLink", "ServerInfoBar", "OnlineCount", "Presence", "Props", "Frames", "Frame", "StatusLine", "CharacterStatus", "SignSelection", "PluginInfo", "PluginLinks"];
+    private static bool Menu(Type? type) {
+        while(type?.DeclaringType is { } around) type = around;
+        return type?.Assembly == typeof(WarmList).Assembly && MenuTypes.Contains(type.Name);
     }
 
     // These helpers run synchronously in the first pose or the first frame with a prop or ghost hand.

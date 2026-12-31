@@ -16,6 +16,7 @@ public sealed partial class Plugin {
         var heldWindows = frames.Windows = new HeldWindows(windows, () => keys.Capturing != 0);
         frames.KeyDown = keys.AnyDown;
         Action drawWindows = () => { var skin = Look.Skin.Push(); try { windows.Draw(); } finally { skin.Pop(); } };
+        frames.Show = () => { if(!GameGui.GameUiHidden && frames.WindowsOpen()) heldWindows.Draw(drawWindows); };
         var heldBubbles = new HeldWindows(() => 1ul << 32 | (uint)HashCode.Combine(props.Count, propBubbles.Count, UiScale));
         var heldBar = new HeldWindows(() => 1ul << 32 | (uint)HashCode.Combine(quickBar.Draft != null, UiScale));
         Action rpProps = () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); propsFrame.Update(); };
@@ -171,7 +172,7 @@ public sealed partial class Plugin {
             UiLast: List(CrashNote.Phase.Ui, false,
                 // (the game's UI hidden: our windows hidden with it - the grabbing on bodies goes on; open again with the UI)
                 new("game menus", () => { if(!GameGui.GameUiHidden) games.Menus(); }, busy: someGames),
-                new("windows", () => { if(GameGui.GameUiHidden || !frames.WindowsOpen()) return; heldWindows.Draw(drawWindows); }) { Always = true },
+                new("windows", () => { frames.ShownByList = true; frames.Show(); }) { Always = true },
                 new("quick bar", () => { if(quickBar.Shown()) heldBar.Draw(quickBarView.Draw); else quickBarView.Draw(); }) { Always = true },   // (after the windows: something dragged from one is let go on it)
                 new("consent notifications", () => consents.CloseConsentToasts()),
                 new("phone screen", phoneToolbar.Draw, phone.PutAway, busy: () => phoneWas || phone.IsOut) { Always = true }));

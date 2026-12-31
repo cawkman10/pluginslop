@@ -42,7 +42,7 @@ internal sealed class TouchPicker(Settings config, PeopleHands touches, PropDoin
     private void Release(int side) {
         if(presses[side] is not { } press) return;
         presses[side] = null;
-        if(press.Grabs && !handModes.Locked) touches.LetGo(side);
+        if(press.Grabs && (!handModes.Locked || touches.Of(SelfActor()?.Address ?? 0, side) is { Hover: true })) touches.LetGo(side);
     }
 
     /// <param name="over">The mouse is on the world, not on a window.</param>
@@ -59,7 +59,7 @@ internal sealed class TouchPicker(Settings config, PeopleHands touches, PropDoin
             for(var side = 0; side < 2; side++) {
                 if(!grabbing.HandClicked(side) || presses[side] != null) continue;
                 if(on.Refused) { Say("They've turned Touch off for you."); continue; }
-                if(on.Never || on.On == me.Address && TouchSpots.ArmOf(on.Cloud, on.Cloud.Vertices[on.Vertex], side)) continue;   // (nor the arm that's to do it)
+                if(on.On == me.Address && TouchSpots.ArmOf(on.Cloud, on.Cloud.Vertices[on.Vertex], side)) continue;   // (nor the arm that's to do it)
                 if(!Free(me.Address, side)) { Say($"Your {(side == 0 ? "left" : "right")} hand is full."); continue; }
                 presses[side] = new Press { On = on, At = now, Mouse = mouse, Last = mouse, Deep = CameraPosition(out var eye) ? Vector3.Distance(eye, on.At) : 1 };
             }
@@ -75,7 +75,7 @@ internal sealed class TouchPicker(Settings config, PeopleHands touches, PropDoin
         var down = grabbing.HandDown(side);
         if(!There(press.On)) { Release(side); return; }
         if(!press.Grabs) {
-            if(!down) { presses[side] = null; Slap(me, side, press); return; }
+            if(!down) { presses[side] = null; if(!press.On.Never) Slap(me, side, press); return; }
             if(now - press.At <= config.ClickTime && Vector2.Distance(mouse, press.Mouse) <= 8 * uiScale()) return;
             press.Grabs = true;
         }
@@ -85,14 +85,14 @@ internal sealed class TouchPicker(Settings config, PeopleHands touches, PropDoin
         if(Vector2.DistanceSquared(mouse, press.Last) < .5f || now - press.Tried < .05) return;
         (press.Last, press.Tried) = (mouse, now);
         if(touches.Of(me, side) is { IsTail: true } tail) { Pull(tail, press, mouse); return; }
-        // (along them, as far as a hand may go)
-        if(PickOn(press.On.On, me, mouse) is { Never: false } next && !(touches.Of(me, side) is { } lies && lies.On == next.On && lies.Cloud == next.Cloud && lies.Vertex == next.Vertex) && !(next.On == me && TouchSpots.ArmOf(next.Cloud, next.Cloud.Vertices[next.Vertex], side)) && TouchSpots.ZoneOf(next.Cloud.Vertices[next.Vertex]) != TouchSpots.Tail)
-            touches.Put(me, side, next.On, next.Cloud, next.Vertex, TouchSpots.ZoneOf(next.Cloud.Vertices[next.Vertex]), false);
+        // (along them. Where no hand goes: over it, clear of them)
+        if(PickOn(press.On.On, me, mouse) is { } next && !(touches.Of(me, side) is { } lies && lies.On == next.On && lies.Cloud == next.Cloud && lies.Vertex == next.Vertex) && !(next.On == me && TouchSpots.ArmOf(next.Cloud, next.Cloud.Vertices[next.Vertex], side)) && (next.Never || TouchSpots.ZoneOf(next.Cloud.Vertices[next.Vertex]) != TouchSpots.Tail))
+            touches.Put(me, side, next.On, next.Cloud, next.Vertex, TouchSpots.ZoneOf(next.Cloud.Vertices[next.Vertex]), false, hover: next.Never);
     }
 
     private void Take(nint me, int side, Press press) {
         var on = press.On;
-        var gap = touches.Put(me, side, on.On, on.Cloud, on.Vertex, TouchSpots.ZoneOf(on.Cloud.Vertices[on.Vertex]), false);
+        var gap = touches.Put(me, side, on.On, on.Cloud, on.Vertex, TouchSpots.ZoneOf(on.Cloud.Vertices[on.Vertex]), false, hover: on.Never);
         if(gap is not { } lacks) return;                   // (not known yet: again in a moment)
         if(lacks == 0) { press.There = true; return; }
         if(press.Walked) return;
@@ -187,6 +187,7 @@ internal sealed class TouchPicker(Settings config, PeopleHands touches, PropDoin
         if(on.Never || on.Refused) {
             draw.AddCircle(at, 7 * uiScale(), ImGui.GetColorU32(new Vector4(.75f, .75f, .75f, .55f)), 24, 1.5f * uiScale());
             if(on.Refused) PluginTip.Text("They've turned Touch off for you.");
+            else PluginTip.Show(string.Empty, null, ("Hover", "Hold"));
             return;
         }
         draw.AddCircle(at, 9 * uiScale(), ImGui.GetColorU32(GrabbySlappy.Look.Accent), 32, 2 * uiScale());

@@ -17,7 +17,7 @@ namespace GrabbySlappy;
 internal sealed class WarmUp(SettingsStore store, SoundEngine sounds, LedAnimation ledAnimation, HeldFaces heldFaces, KeyConditions keyConditions,
     PhoneCollision phoneCollision, GameLids lids) {
     private volatile string warmNote = "not yet";
-    private volatile bool warmStop, warmDone, librariesDone;
+    private volatile bool warmStop, warmDone, librariesDone, menuDone, tablesDone;
     private readonly long warmFrom = Stopwatch.GetTimestamp();
 
     /// <summary>How it went, for the log.</summary>
@@ -26,6 +26,9 @@ internal sealed class WarmUp(SettingsStore store, SoundEngine sounds, LedAnimati
 
     /// <summary>The code's compiled - or that's taking too long (a very busy start).</summary>
     internal bool CodeReady => warmDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 40;
+
+    /// <summary>What the main window's drawn with is compiled, and what it looks things up in read: it can be, before the rest is.</summary>
+    internal bool WindowsReady => menuDone && tablesDone || CodeReady;
 
     /// <summary>...and the bodies' measuring: its libraries are, or couldn't be - or that's taking too long.</summary>
     internal bool LibrariesReady => librariesDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 60;
@@ -50,12 +53,17 @@ internal sealed class WarmUp(SettingsStore store, SoundEngine sounds, LedAnimati
                 var scan = Stopwatch.GetTimestamp();
                 var methods = WarmMethods(typeof(Plugin).Assembly);
                 WarmMeasuring(methods);
+                // (the menu first, and at one go: somebody may be waiting for it already)
+                var menu = MenuFirst(methods);
+                var menuLeft = menu;
+                menuDone = menu == 0;
                 var batch = Stopwatch.GetTimestamp();
                 int next = -1, failed = 0;
                 void Compile() {
                     var slice = Stopwatch.GetTimestamp();
                     for(int i; !warmStop && (i = Interlocked.Increment(ref next)) < methods.Count;) {
                         try { RuntimeHelpers.PrepareMethod(methods[i].Method.MethodHandle, methods[i].With); } catch(Exception) { Interlocked.Increment(ref failed); }
+                        if(i < menu) { if(Interlocked.Decrement(ref menuLeft) == 0) menuDone = true; slice = Stopwatch.GetTimestamp(); continue; }
                         Pace(ref slice, 12);
                     }
                 }
@@ -66,6 +74,7 @@ internal sealed class WarmUp(SettingsStore store, SoundEngine sounds, LedAnimati
                 WarmTables();
                 WarmSaving();
                 WarmGates();
+                tablesDone = true;
                 var setup = Stopwatch.GetTimestamp();
                 Compile();
                 foreach(var other in others) other.Join();

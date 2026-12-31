@@ -40,7 +40,7 @@ internal sealed class IntroWindow : Window {
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
         ImGui.TextUnformatted("Things to do with your character while you hang out: games, a phone, props, faces and signs.");
         ImGui.Spacing();
-        ImGui.TextUnformatted($"Hold {ComboLabel(config.Key)} and click somebody to slap them, or keep the button down to leave your hand there. Not on the bust or the hips, whoever does it.");
+        ImGui.TextUnformatted($"Hold {ComboLabel(config.Key)} and click somebody to slap them, or keep the button down to leave your hand there. Over the bust and the hips it only hovers, whoever does it.");
         ImGui.Spacing();
         ImGui.TextColored(Look.Muted, $"Your pairs see them on you, and you see theirs. That works with everyone who has {OriginalName} too. Its leashes and 18+ features aren't in this version, and requests for them are declined for you.");
         ImGui.PopTextWrapPos();

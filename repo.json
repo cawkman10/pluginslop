@@ -80,6 +80,7 @@
     "LoadPriority": 0,
     "Punchline": "Slappy & Grabby, but SFW. Still syncs with it.",
     "AcceptsFeedback": false,
+    "IconUrl": "https://raw.githubusercontent.com/cawkman10/pluginslop/main/icons/primproper.png",
     "IsHide": false,
     "IsTestingExclusive": false,
     "DownloadLinkInstall": "https://github.com/cawkman10/pluginslop/releases/download/PrimProper-0.2.56.2/PrimProper.zip",

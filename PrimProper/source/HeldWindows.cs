@@ -12,13 +12,20 @@ namespace GrabbySlappy;
 /// <summary>Our windows, open with the mouse somewhere else: drawn anew some twenty times a second (forty, while something on them moves), and in the
 /// frames between just as they were drawn last.
 /// (ImGui keeps what each was drawn with till it's begun again: it only has to be told that it's still there. Its newer versions do the same themselves -
-/// ImGuiWindowRefreshFlags.) The mouse on one, a key typed, a popup, anything held: every frame, as ever.</summary>
+/// ImGuiWindowRefreshFlags.) The mouse moving on one, a key typed, a popup, anything held: every frame, as ever.</summary>
 /// <param name="state">Which there are: another number for others. 0: none.</param>
 /// <param name="live">Something on them goes by every frame though the mouse is elsewhere: a key being set.</param>
 internal sealed unsafe class HeldWindows(Func<ulong> state, Func<bool>? live = null) {
     internal HeldWindows(WindowSystem windows, Func<bool> live) : this(() => Which(windows), live) { }
 
-    private const double Every = .05, Moving = .02;                // (s: nothing on them moves - or something does)
+    internal const double Often = .05, Seldom = .2, Moving = .02;  // (s: nothing on them moves, the plugin on or off - or something does)
+    private const double Rested = .3;                              // (s without a move of the mouse, a click or a turn of its wheel: one it's on may be left as it is, too)
+    /// <summary>How often they're drawn anew, nothing on them moving.</summary>
+    internal double Every { private get; set; } = Often;
+    /// <summary>Something on them goes by every frame.</summary>
+    internal bool Live => live?.Invoke() == true;
+    private Vector2 mouseAt;
+    private long mouseMoved;
     private const float Near = 12;                                 // (px round a window: the mouse is about to be on it)
     private readonly List<nint> held = new();
     private long drawnAt;
@@ -99,11 +106,19 @@ internal sealed unsafe class HeldWindows(Func<ulong> state, Func<bool>? live = n
         return true;
     }
 
+    private static bool Released(ImGuiIOPtr io) {
+        for(var i = 0; i < 5; i++) if(ImGui.IsMouseReleased((ImGuiMouseButton)i)) return true;
+        return false;
+    }
+
     private bool Keep(ImGuiContextPtr ui) {
         if(live?.Invoke() == true || ui.ActiveId != 0 || ui.OpenPopupStack.Size > 0 || !ui.MovingWindow.IsNull) return false;
         var io = ImGui.GetIO();
-        if(io.WantTextInput || ImGui.IsAnyMouseDown()) return false;
         var mouse = io.MousePos;
+        var busy = io.MouseWheel != 0 || io.MouseWheelH != 0 || ImGui.IsAnyMouseDown() || Released(io);
+        if(busy || mouse != mouseAt) (mouseAt, mouseMoved) = (mouse, Stopwatch.GetTimestamp());
+        if(io.WantTextInput || busy) return false;
+        var rested = still && !io.NavActive && Stopwatch.GetElapsedTime(mouseMoved).TotalSeconds > Rested;
         var main = ui.Viewports[0];
         foreach(var at in held) {
             var window = (ImGuiWindow*)at;
@@ -112,7 +127,7 @@ internal sealed unsafe class HeldWindows(Func<ulong> state, Func<bool>? live = n
                window->HiddenFramesCanSkipItems > 0 || window->HiddenFramesCannotSkipItems > 0 || window->HiddenFramesForRenderOnly > 0) return false;
             if(window->Flags.HasFlag(ImGuiWindowFlags.NoInputs) && window->Size.X >= io.DisplaySize.X * .9f && window->Size.Y >= io.DisplaySize.Y * .9f) continue;   // (one over all of the screen, only drawn on)
             Vector2 least = window->OuterRectClipped.Min - new Vector2(Near), most = window->OuterRectClipped.Max + new Vector2(Near);
-            if(mouse.X >= least.X && mouse.Y >= least.Y && mouse.X <= most.X && mouse.Y <= most.Y) return false;
+            if(!rested && mouse.X >= least.X && mouse.Y >= least.Y && mouse.X <= most.X && mouse.Y <= most.Y) return false;
         }
         if(!SamePictures()) return false;
         foreach(var at in held) {

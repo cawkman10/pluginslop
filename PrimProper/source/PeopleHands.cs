@@ -27,7 +27,9 @@ internal sealed class BodyTouch {
     internal Vector3 LaySpot, LayShoulder;                // (last time: Calm)
     internal TouchSaid? Said;                             // (a pair's: what it was made for)
     internal bool Slap => SlapId != 0;
-    internal bool IsTail => Zone == TouchSpots.Tail;
+    internal bool IsTail => Zone == TouchSpots.Tail && !Hover;
+    internal bool Hover;                                  // (on its way over where no hand goes: held off it, only while the button's down - never put down, kept or slapped there)
+    internal (int Zone, Vector3 Spot)? Stood;             // (...where it last lay before that: what pairs are told)
     internal Vector3 Weighed, WeighedOut;                 // (where, at rest, every way for the hand to lie was last gone through)
     internal BodyTouch? Before;                           // (a slap: what that hand held, to be taken again after)
 }
@@ -76,7 +78,7 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
     // ---------------------------------------------------------------- put there
 
     /// <summary>How a hand would lie on that spot. Null: it can't be told yet - their skin, or the hand, isn't known.</summary>
-    private (LeanHand Plan, LeanSpot Spot)? Plan(nint who, int side, nint on, SkinCloud? cloud, int vertex, float t, bool tail, Vector3 near = default) {
+    private (LeanHand Plan, LeanSpot Spot)? Plan(nint who, int side, nint on, SkinCloud? cloud, int vertex, float t, bool tail, Vector3 near = default, bool hover = false) {
         if(!propPack.Ready()) return null;
         props.SceneNow();
         if(!propHands.RpTrack(who) || propHands.RpArmOf(who, side) is not { } arm || !Root(on, out var rootAt, out var rootTurn, out var rootScale)) return null;
@@ -88,6 +90,7 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
             spot = new LeanSpot(rootAt + Vector3.Transform(there.At * rootScale, rootTurn), facing, Array.Empty<Vector3>(), Array.Empty<Vector3>(), .019f * MathF.Max(rootScale.Y, .3f), way);
         } else {
             if(cloud == null || !PointNow(on, cloud, vertex, out var at, out var out_)) return null;
+            if(hover) return Over(who, on, cloud, vertex, at, out_, rootAt, rootTurn, rootScale) is { } over && plans.LeanPlan(who, side, arm, over, 0, near) is { } above ? (above, over) : null;
             // (what's round it: the fingers close on that)
             points.Clear(); faces.Clear();
             cloud.Blocks.Round(cloud, cloud.Vertices[vertex].Rest, .15f, round);
@@ -107,6 +110,26 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
         return plans.LeanPlan(who, side, arm, spot, 0, near) is { } plan ? (plan, spot) : null;
     }
 
+    private const float Off = .06f;                     // (metres between the palm and whatever sticks out furthest there)
+    /// <summary>Over a part no hand goes on: a flat open hand, straight out from the spine and clear of all there is round the spot. (Not along the skin's own
+    /// facing: between the legs, under the bust that'd be into them.)</summary>
+    private unsafe LeanSpot? Over(nint who, nint on, SkinCloud cloud, int vertex, Vector3 at, Vector3 facing, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
+        if(!BoneWorld(on, "j_kosi", out var hips, out _) || !BoneWorld(on, "j_kubi", out var neck, out _)) return null;
+        var scale = MathF.Max(rootScale.Y, .05f);
+        var spine = SafeNormal(neck - hips, Vector3.UnitY);
+        Vector3 Level(Vector3 way) => way - spine * Vector3.Dot(way, spine);
+        var ahead = SafeNormal(Level(Vector3.Transform(Vector3.UnitZ, rootTurn)), Vector3.UnitZ);
+        var out_ = Level(at - hips);
+        // (right by the middle: in front or behind, by which way it faces)
+        out_ = out_.Length() > .05f * scale ? Vector3.Normalize(out_) : Vector3.Dot(facing, ahead) < 0 ? -ahead : ahead;
+        cloud.Blocks.Round(cloud, cloud.Vertices[vertex].Rest, .15f, round);
+        var (pose, body, high) = ((PoseView)Pose(on, out _), BodyFor(on), 0f);
+        foreach(var i in round)
+            if(!(who == on && TouchSpots.ArmBone(TouchSpots.MainBone(cloud, cloud.Vertices[i]))) && skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[i], out var p, out _))
+                high = MathF.Max(high, Vector3.Dot(rootAt + Vector3.Transform(p * rootScale, rootTurn) - at, out_));
+        return new LeanSpot(at + out_ * (MathF.Min(high, .25f * scale) + Off * scale), out_, Array.Empty<Vector3>(), Array.Empty<Vector3>());
+    }
+
     private unsafe bool PointNow(nint who, SkinCloud cloud, int vertex, out Vector3 at, out Vector3 facing) {
         (at, facing) = (default, default);
         if((uint)vertex >= (uint)cloud.Vertices.Count || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) return false;
@@ -120,9 +143,11 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
     private bool Fix(BodyTouch t) {
         if(t.IsTail) { if(tugs.Spot(t.On, null, t.T) is not { } there) return false; t.Bone = there.Bone; }
         else t.Bone = t.Cloud != null && (uint)t.Vertex < (uint)t.Cloud.Vertices.Count ? TouchSpots.MainBone(t.Cloud, t.Cloud.Vertices[t.Vertex]) : string.Empty;
+        // (over them: with the body itself, not with what swings on it)
+        if(t.Hover && !t.Bone.StartsWith("j_asi", StringComparison.Ordinal)) t.Bone = t.Cloud!.Rest.TryGetValue("j_sebo_b", out var middle) && t.Cloud.Vertices[t.Vertex].Rest.Y > middle.At.Y ? "j_sebo_b" : "j_kosi";
         if(!BoneWorld(t.On, t.Bone, out var at, out var turn)) return false;
         var from = at;
-        if(!t.IsTail && !PointNow(t.On, t.Cloud!, t.Vertex, out from, out _)) return false;
+        if(!t.IsTail && !t.Hover && !PointNow(t.On, t.Cloud!, t.Vertex, out from, out _)) return false;
         var back = Quaternion.Inverse(turn);
         (t.At, t.Out, t.Fingers, t.Along) = (Vector3.Transform(t.Hand.At - from, back), Vector3.Transform(t.Hand.Out, back), Vector3.Transform(t.Hand.Fingers, back), Vector3.Transform(t.Hand.Along, back));
         return true;
@@ -136,25 +161,28 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
     }
 
     /// <summary>That hand onto that spot of somebody: a slap, or to stay there. Short: how much too far it is (metres). Null: not known yet, try again.</summary>
-    internal float? Put(nint who, int side, nint whom, SkinCloud? cloud, int vertex, int zone, bool slap, TouchSaid? said = null) {
+    internal float? Put(nint who, int side, nint whom, SkinCloud? cloud, int vertex, int zone, bool slap, TouchSaid? said = null, bool hover = false) {
+        if(hover) (zone, slap) = (ZoneDef.SkinZone, false);
+        if(hover && (cloud == null || vertex < 0)) return null;
         // (asked again here: a step nearer first, a moment's wait for their skin - and wherever it's asked from)
-        if(cloud != null && vertex >= 0 && ((uint)vertex >= (uint)cloud.Vertices.Count || TouchSpots.OffLimits(cloud, cloud.Vertices[vertex])) || said == null && whom != who && Refused(whom)) return float.PositiveInfinity;
+        if(cloud != null && vertex >= 0 && ((uint)vertex >= (uint)cloud.Vertices.Count || !hover && TouchSpots.OffLimits(cloud, cloud.Vertices[vertex])) || said == null && whom != who && Refused(whom)) return float.PositiveInfinity;
         var tail = zone == TouchSpots.Tail;
         var t = said?.Along ?? 0;
         if(tail && cloud != null && vertex >= 0 && PointNow(whom, cloud, vertex, out var near, out _) && Root(whom, out var rootAt, out var rootTurn, out var rootScale))
             t = tugs.Spot(whom, Vector3.Transform(near - rootAt, Quaternion.Inverse(rootTurn)) / rootScale)?.T ?? t;
         var had = on.GetValueOrDefault((who, side));
         // (slid a little way along them: the hand stays about as it lies. A good bit further, or round a corner, every way for it is gone through again)
-        var slid = !slap && !tail && had is { Slap: false, IsTail: false, Hand.Going: false } && had.On == whom && had.Cloud == cloud && cloud != null && had.WeighedOut != Vector3.Zero &&
+        var slid = !slap && !tail && !hover && had is { Slap: false, IsTail: false, Hover: false, Hand.Going: false } && had.On == whom && had.Cloud == cloud && cloud != null && had.WeighedOut != Vector3.Zero &&
             Vector3.DistanceSquared(had.Weighed, cloud.Vertices[vertex].Rest) < .06f * .06f && Vector3.Dot(had.WeighedOut, cloud.Vertices[vertex].RestNormal) > .94f;
         var plan = slid ? Plan(who, side, whom, cloud, vertex, t, tail, had!.Hand.Fingers) : null;
-        if(plan is not { Plan.Short: <= 0 }) (plan, slid) = (Plan(who, side, whom, cloud, vertex, t, tail), false);
+        if(plan is not { Plan.Short: <= 0 }) (plan, slid) = (Plan(who, side, whom, cloud, vertex, t, tail, hover: hover), false);
         if(plan is not { } made) return null;
         if(said == null && made.Plan.Short > Slack) return made.Plan.Short;
         // (over there from where it is, if it's on somebody already)
         var hand = !slap && had is { Slap: false, Hand.Going: false } ? had.Hand : new LeanHand { Theirs = said != null };
         hand.Take(made.Plan, made.Spot);
-        var one = new BodyTouch { Who = who, On = whom, WhoIs = Presence.Number(who), OnIs = Presence.Number(whom), Side = side, Zone = zone, Hand = hand, Cloud = cloud, Vertex = vertex, T = t, Said = said };
+        var one = new BodyTouch { Who = who, On = whom, WhoIs = Presence.Number(who), OnIs = Presence.Number(whom), Side = side, Zone = zone, Hand = hand, Cloud = cloud, Vertex = vertex, T = t, Said = said, Hover = hover };
+        if(hover && had is { Slap: false, IsTail: false, Hand.Going: false } && had.On == whom) one.Stood = had.Hover ? had.Stood : had.Cloud is { } its ? (had.Zone, its.Vertices[had.Vertex].WireRest) : null;
         if(!tail && cloud != null) (one.Weighed, one.WeighedOut) = slid ? (had!.Weighed, had.WeighedOut) : (cloud.Vertices[vertex].Rest, cloud.Vertices[vertex].RestNormal);
         if(!Fix(one)) return null;
         if(slap) {
@@ -184,7 +212,7 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
                 var off = t.Hand.Slap is { Hit: false } && !Allowed(t);
                 if(!off && t.Hand.Slap is not { Over: true }) continue;
                 // (what that hand held before: there again, if it still may be)
-                if(t.Before is { Here: true } before && Allowed(before)) { before.Hand.PutBack(fromBeside: true); on[key] = before; }
+                if(t.Before is { Here: true, Hover: false } before && Allowed(before)) { before.Hand.PutBack(fromBeside: true); on[key] = before; }
                 else if(off) CallOff(t);
                 else on.Remove(key);
                 continue;
@@ -285,7 +313,7 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
             if(t.Hand.Going || !t.Here) continue;
             if(looked.Add(t.On)) skinNow.Forget(t.On);
             if(!BoneWorld(t.On, t.Bone, out var at, out var turn)) continue;
-            if(!t.IsTail && !PointNow(t.On, t.Cloud!, t.Vertex, out at, out _)) continue;
+            if(!t.IsTail && !t.Hover && !PointNow(t.On, t.Cloud!, t.Vertex, out at, out _)) continue;
             t.Hand.Ride(at + Vector3.Transform(t.At, turn), Vector3.Transform(t.Out, turn), Vector3.Transform(t.Fingers, turn), Vector3.Transform(t.Along, turn));
         }
         Calm();
@@ -348,6 +376,13 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
                 if(!on.TryGetValue((me, side), out var t) || !t.Here || !Allowed(t) || t.Hand.Going || t.Hand.Slap is { Hit: true }) continue;
                 var to = t.On == me ? "self" : pairs.IdentOf(t.On);
                 if(to.Length == 0) continue;
+                // (in the original's own words, which have none for this: where it last lay, if it lay anywhere. Never that it's on those parts)
+                if(t.Hover) {
+                    if(t.Stood is not { } lay) continue;
+                    if(many++ > 0) text.Append(',');
+                    text.Append("{\"s\":").Append(side).Append(",\"to\":\"").Append(to).Append("\",\"z\":").Append(lay.Zone).Append(",\"c\":[").Append(F(lay.Spot.X)).Append(',').Append(F(lay.Spot.Y)).Append(',').Append(F(lay.Spot.Z)).Append("],\"w\":0}");
+                    continue;
+                }
                 if(many++ > 0) text.Append(',');
                 text.Append("{\"s\":").Append(side).Append(",\"to\":\"").Append(to).Append("\",\"z\":").Append(t.Zone);
                 if(t.Slap) text.Append(",\"sl\":").Append(t.SlapId);

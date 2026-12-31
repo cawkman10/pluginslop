@@ -27,6 +27,16 @@ internal sealed class Frames(Settings config, WarmUp warmUp, FrameWatch watch, P
     /// <summary>Our part of the frame can run: the constructor's through, and the code's compiled - or that's taking too long (a very busy start).</summary>
     private bool CodeReady => frameLists != null && warmUp.CodeReady;
 
+    /// <summary>Our windows drawn, or left as they are: a part of the frame (Frame.cs). Before that part first runs - its code's still being compiled, or the
+    /// first runs ahead of it are being gone through - they're drawn by themselves: the menu opened right after the start is there right away.</summary>
+    internal Action? Show { get; set; }
+    internal bool ShownByList { private get; set; }
+    private bool earlySaid;
+    private void Early() {
+        if(ShownByList || frameLists == null || !warmUp.WindowsReady) return;
+        try { Show?.Invoke(); } catch(Exception ex) { if(!earlySaid) Log.Error(ex, "the windows couldn't be drawn yet"); earlySaid = true; }
+    }
+
     /// <summary>Hands can be posed: we're on the bone update, and their part of it isn't left out for now.</summary>
     internal bool HandsRunning => renderOrder.Hooked && frameLists?.HandsRest == false;
 
@@ -46,7 +56,6 @@ internal sealed class Frames(Settings config, WarmUp warmUp, FrameWatch watch, P
         open = Open();
         return open || had;
     }
-    private int dozed;
     private long dozeAt;
     private bool dozes;
     /// <summary>On, and nothing's going on: yours, a pair's, a key held.</summary>
@@ -56,10 +65,21 @@ internal sealed class Frames(Settings config, WarmUp warmUp, FrameWatch watch, P
     private bool drew = true, calm;
     private long awakeAt, tickedAt;
     private bool light;                                            // (the last frame drawn was)
-    /// <summary>(As a frame begins.) Off, everything let go of and no window open: a look now and then is enough, to be turned on again by.
+    /// <summary>Told once when the plugin's been off for a moment (true), and when it's on again (false): what the game or Dalamud tells us meanwhile isn't wanted.</summary>
+    internal Action<bool>? Rests { private get; set; }
+    private bool rests;
+    private void Rest(bool now) {
+        if(rests == now) return;
+        rests = now;
+        try { Rests?.Invoke(now); } catch(Exception ex) { Log.Warning(ex, now ? "[off] what's told us couldn't be stopped" : "[off] what's told us couldn't be asked for again"); }
+    }
+    private const long OffEvery = 250;                              // (ms)
+    /// <summary>(As a frame begins.) Off and everything let go of: a look now and then is enough, to be turned on again by - a window that's open is drawn, by itself.
     /// On with nothing going on, nobody posed and nothing drawn: some forty times a second is.</summary>
     private void Doze() {
+        if(Windows is { } ours) ours.Every = config.Enabled ? HeldWindows.Often : HeldWindows.Seldom;
         if(config.Enabled) {
+            Rest(false);
             var at = System.Diagnostics.Stopwatch.GetTimestamp();
             var frame = Math.Clamp(at - tickedAt, 0, System.Diagnostics.Stopwatch.Frequency / 10);
             tickedAt = at;
@@ -68,10 +88,11 @@ internal sealed class Frames(Settings config, WarmUp warmUp, FrameWatch watch, P
             if(!dozes) (awakeAt, calm) = (at, Calm() && (Windows != null || !Open()));
             return;
         }
-        if(offAt == default || OffFor < 2 || Open()) { (dozes, dozed) = (false, 0); return; }
+        if(offAt == default || OffFor < 2 || Windows == null && Open() || Windows?.Live == true) { (dozes, dozeAt) = (false, 0); return; }   // (a key being set: with all that goes with it)
+        Rest(true);
         var now = Environment.TickCount64;
-        dozes = ++dozed < 12 && now - dozeAt < 80;
-        if(!dozes) (dozed, dozeAt) = (0, now);
+        dozes = now - dozeAt < OffEvery;
+        if(!dozes) dozeAt = now;
     }
 
     internal void OnFrameworkUpdate(Dalamud.Plugin.Services.IFramework framework) {
@@ -83,11 +104,12 @@ internal sealed class Frames(Settings config, WarmUp warmUp, FrameWatch watch, P
         if(config.Enabled && warmUp.LibrariesReady) overlay.Ahead();   // (the libraries: what draws there is one of them)
         Presence.Begin("the tick");
         using var allUpdate = perf.Time("all: update");
-        frameLists!.Tick.Run(light);   // (there: CodeReady)
+        frameLists!.Tick.Run(light && config.Enabled);   // (there: CodeReady)
     }
 
     internal void OnDraw() {
-        if(!CodeReady || dozes && Windows?.Kept() != false) return;   // (dozing: our windows, open, stay as they are; one wants drawing, and all of it's awake. Loading: still being compiled - Warm.cs)
+        if(!CodeReady) { Early(); return; }                         // (loading: still being compiled - Warm.cs)
+        if(dozes && Windows?.Kept() != false) return;               // (dozing: our windows, open, stay as they are; one wants drawing, and all of it's awake - off, only them)
         using var noted = CrashNote.Now?.During(CrashNote.Phase.Ui);
         var from = watch.Begin();
         try { DrawFrame(); } finally { watch.SayFreeze("our drawing", from); }
@@ -104,10 +126,11 @@ internal sealed class Frames(Settings config, WarmUp warmUp, FrameWatch watch, P
         using var allUi = perf.Time("all: ui");
         // (one the bones are only carried on in: what's drawn, no more - nothing's held or pressed, or they'd be worked out)
         // (a key of yours held: every frame. The window that takes the clicks has nothing on it to be seen - left out in some, the mouse was never on it)
-        light = config.Enabled && !Between.Solved && !ImGui.IsAnyMouseDown() && ModsNow() == 0 && !KeyDown();
+        light = config.Enabled ? !Between.Solved && !ImGui.IsAnyMouseDown() && ModsNow() == 0 && !KeyDown() : dozes;
         lists.UiFirst.Run(light);
         // (the plugin turned off: everything lets go, the pairs told - then sync disconnects and nothing more runs)
-        if(!config.Enabled) {
+        if(!config.Enabled && light) { }                            // (all of that's been done: the windows, no more)
+        else if(!config.Enabled) {
             whileOff();
             if(offAt == default) {
                 offAt = DateTime.UtcNow;
@@ -119,6 +142,7 @@ internal sealed class Frames(Settings config, WarmUp warmUp, FrameWatch watch, P
             lists.UiOn.Run(light);
         }
         lists.UiLast.Run(light);
+        Early();                                                   // (it hasn't come to them yet)
         Between.Solved = true;                                     // (till the next bone update says else: there may be none)
         drew = UiTidy.Drawn() - before != (Windows?.Drew ?? 0);
     }

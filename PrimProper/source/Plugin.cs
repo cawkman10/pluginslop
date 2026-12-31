@@ -635,12 +635,28 @@ public sealed partial class Plugin : IDisposable {
         if(CrashNote.Now?.ClosedDrawing == true) picture.TurnOff(OverlayGate.Crashed);
         renderOrder.HookRender(clock.Elapsed.TotalSeconds);
         walker.StartHook();
-        NamePlates.OnNamePlateUpdate += characterStatus.Write;   // (first: a hidden one shows none)
-        hiddenNamePlates.Listen();
-        targetCircle.Listen();
+        PlatesTold(true);
+        // (off: nothing of ours on the plates, and nobody's hidden. Dalamud goes through all of them, every frame, for whoever's told)
+        frames.Rests = rests => { if(!GameHooks.Closed) PlatesTold(!rests); };
         frames.Open = () => { if(quickBar.Shown()) return true; foreach(var window in windows.Windows) if(((Window)window).IsOpen) return true; return false; };
         var fetchBubble = new FetchBubble(mainConfig, propWishes, Save, () => phone.IsOut);
         frames.Start(MakeFrameLists(slapsFelt, new DrawnDeltas(), () => { propPack.Keep(); propWishes.Step(); fetchBubble.Draw(); }));   // (last: from here on the frame runs)
+    }
+
+    private bool platesTold;
+    private void PlatesTold(bool on) {
+        if(on == platesTold) return;
+        platesTold = on;
+        if(!on) {
+            NamePlates.OnNamePlateUpdate -= characterStatus.Write;
+            hiddenNamePlates.StopWriting();
+            hiddenNamePlates.StopHidingNodes();
+            targetCircle.StopListening();
+            return;
+        }
+        NamePlates.OnNamePlateUpdate += characterStatus.Write;   // (first: a hidden one shows none)
+        hiddenNamePlates.Listen();
+        targetCircle.Listen();
     }
 
     // ---- the props: what the scene asks, and who hears of what becomes of them
