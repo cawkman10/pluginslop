@@ -61,7 +61,7 @@
     "Author": "cawkman10 (original by CandyApple, AdysonLN, link-0402)",
     "Name": "Prim & Proper",
     "InternalName": "PrimProper",
-    "AssemblyVersion": "0.2.56.1",
+    "AssemblyVersion": "0.2.56.2",
     "Description": "Slappy & Grabby without the 18+ stuff. Games, phone, dangling, faces, hand signs, props, statuses, and slapping and grabbing that stays off the chest and hips.\n\nStill syncs with people on the original, and copies your settings and pairs over the first time. Turn Slappy & Grabby off first, only one can run.\n\n/proper to open, /slappy works too.\n\nUnofficial, so don't bug the Slappy devs about it.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/cawkman10/pluginslop",
@@ -82,10 +82,10 @@
     "AcceptsFeedback": false,
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://github.com/cawkman10/pluginslop/releases/download/PrimProper-0.2.56.1/PrimProper.zip",
-    "DownloadLinkUpdate": "https://github.com/cawkman10/pluginslop/releases/download/PrimProper-0.2.56.1/PrimProper.zip",
-    "DownloadLinkTesting": "https://github.com/cawkman10/pluginslop/releases/download/PrimProper-0.2.56.1/PrimProper.zip",
-    "LastUpdate": 1798750364,
+    "DownloadLinkInstall": "https://github.com/cawkman10/pluginslop/releases/download/PrimProper-0.2.56.2/PrimProper.zip",
+    "DownloadLinkUpdate": "https://github.com/cawkman10/pluginslop/releases/download/PrimProper-0.2.56.2/PrimProper.zip",
+    "DownloadLinkTesting": "https://github.com/cawkman10/pluginslop/releases/download/PrimProper-0.2.56.2/PrimProper.zip",
+    "LastUpdate": 1798751830,
     "DownloadCount": 0
   }
 ]
