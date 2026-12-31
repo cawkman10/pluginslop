@@ -36,11 +36,11 @@ internal sealed class Refusals(Pairs pairs, PairRoster roster) {
         var mine = Presence.MyIdent();
         if(mine.Length == 0) return;
         Asks("hn", Any(d, "hq", roster.Uid) || HandHeld(d, mine));
-        // (a hand of theirs where none goes here: their Touch is off till it's been away from there a while)
-        if(touches.Oversteps(d, mine)) {
-            var now = Environment.TickCount64;
-            if(!overstepped.ContainsKey(remote.Uid)) foreach(var (uid, till) in overstepped) if(till < now) overstepped.Remove(uid);
-            overstepped[remote.Uid] = now + Longest;
+        // (a hand of theirs where none goes here: told no for as long as it's there, and a moment longer, for them to hear it. Anywhere else's fine again then)
+        if(touches.Oversteps(d, mine)) overstepped[remote.Uid] = long.MaxValue;
+        else if(overstepped.TryGetValue(remote.Uid, out var till)) {
+            if(till == long.MaxValue) overstepped[remote.Uid] = Environment.TickCount64 + After;
+            else if(till < Environment.TickCount64) overstepped.Remove(remote.Uid);
         }
         Asks("ln", To(d, "ll", mine));
         Asks("cyn", First(d, "cys", mine));
@@ -56,16 +56,16 @@ internal sealed class Refusals(Pairs pairs, PairRoster roster) {
         }
     }
 
-    /// <summary>They've had a hand on you where nobody's goes: told no for all of it, a while.</summary>
+    /// <summary>They've had a hand on you where nobody's goes: told no till it's gone from there.</summary>
     internal bool Overstepped(string uid) => overstepped.TryGetValue(uid, out var till) && till > Environment.TickCount64;
     private readonly Dictionary<string, long> overstepped = new();
-    private const int Longest = 60000;
+    private const int After = 1200;
 
     /// <summary>A hand holding yours.</summary>
     private static bool HandHeld(JsonElement d, string mine) => List(d, "h") is { } list && list.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.Object && e.TryGetProperty("to", out var to) && Is(to, mine) &&
         Int(e, "z", -1) is var zone && (uint)zone < (uint)ZoneDef.All.Length && ZoneDef.All[zone].Kind == ZoneKind.Hand);
 
-    internal void Forget(string uid) { foreach(var (word, _) in Words) until.Remove((word, uid)); }
+    internal void Forget(string uid) { overstepped.Remove(uid); foreach(var (word, _) in Words) until.Remove((word, uid)); }
     internal void Clear() { until.Clear(); overstepped.Clear(); }
 
     private static bool Is(JsonElement one, string who) => one.ValueKind == JsonValueKind.String && who.Length > 0 && one.ValueEquals(who);

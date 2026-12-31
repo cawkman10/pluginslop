@@ -103,7 +103,8 @@ internal sealed class Frames(Settings config, WarmUp warmUp, FrameWatch watch, P
         if(lists.Firsts.Frame() is { } told && LoggingOn) Log.Trace("warm", $"{new OurText(told)}");
         using var allUi = perf.Time("all: ui");
         // (one the bones are only carried on in: what's drawn, no more - nothing's held or pressed, or they'd be worked out)
-        light = config.Enabled && !Between.Solved && !ImGui.IsAnyMouseDown();
+        // (a key of yours held: every frame. The window that takes the clicks has nothing on it to be seen - left out in some, the mouse was never on it)
+        light = config.Enabled && !Between.Solved && !ImGui.IsAnyMouseDown() && ModsNow() == 0 && !KeyDown();
         lists.UiFirst.Run(light);
         // (the plugin turned off: everything lets go, the pairs told - then sync disconnects and nothing more runs)
         if(!config.Enabled) {
@@ -153,14 +154,20 @@ internal sealed class Frames(Settings config, WarmUp warmUp, FrameWatch watch, P
             if(!posing) stances.KissStancesOver();
             if(!WorldSteady()) return from;
             using var allBones = perf.Time("all: bone update");
-            if(plays) { CarryOn(Bones!); return from; }
+            if(plays) { BoneGuard.Begin(); try { CarryOn(Bones!); } finally { LookOver(lists); } return from; }
             BoneUpdate();
             LooseModels.LoosePosedNone();
             if(!posing) return from;
+            BoneGuard.Begin();
             Bones?.Begin();
-            try { lists.Bones.Run(); } finally { Bones?.End(); }
+            try { lists.Bones.Run(); } finally { LookOver(lists); Bones?.End(); }
         } catch(Exception ex) { lists.Bones.Say("the bone update failed", "bone update", ex); }
         return from;
+    }
+
+    /// <summary>Nothing that's no pose gets to be drawn. (Before it's taken down to be carried on.)</summary>
+    private static void LookOver(FrameLists lists) {
+        if(BoneGuard.End() is { } wrong) lists.Bones.Say($"a pose of ours went wrong and was put back: {wrong}", "bone guard", new InvalidOperationException(wrong));
     }
 
     /// <summary>Poses carried on between the frames they're worked out in. Null: worked out in every one.</summary>

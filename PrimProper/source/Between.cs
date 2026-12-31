@@ -75,7 +75,7 @@ internal sealed unsafe class Between(Func<bool> may, Func<bool> swings, Func<nin
     }
 
     /// <summary>A pose's about to be changed: how the game has it.</summary>
-    internal static void Touch(hkaPose* pose) { if(taking is { } on && OnBoneThread) on.Touched(pose); }
+    internal static void Touch(hkaPose* pose) { BoneGuard.Touch(pose); if(taking is { } on && OnBoneThread) on.Touched(pose); }
     /// <summary>A model of ours, asked for by its pose.</summary>
     internal static void Model(nint model) { if(taking is { } on && OnBoneThread && !on.models.Contains(model)) on.models.Add(model); }
     /// <summary>That model's held, or worn: it goes where they go.</summary>

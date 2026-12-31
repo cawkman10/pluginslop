@@ -165,7 +165,7 @@ public sealed partial class Plugin {
                     handFrame.NoteTarget(Targets.Target != null || Targets.SoftTarget != null);
                     if(!fight.Down && !PassedOut.Me && !mouseOwner.BlocksGrab) interaction.Update();
                     else if(mouseOwner.ByHand) interaction.HandButtons();   // (even over another picker the hand can let go)
-                }, grabbing.EndGrab, busy: () => someHands() || quiet.Phones || keys.Down(config.Key) || Dalamud.Bindings.ImGui.ImGui.IsMouseDown(ImGuiMouseButton.Left) || Dalamud.Bindings.ImGui.ImGui.IsMouseDown(ImGuiMouseButton.Right)),
+                }, grabbing.EndGrab, busy: () => someHands() || quiet.Phones || keys.Down(config.Key) || keys.Down(config.GroupKey) || Dalamud.Bindings.ImGui.ImGui.IsMouseDown(ImGuiMouseButton.Left) || Dalamud.Bindings.ImGui.ImGui.IsMouseDown(ImGuiMouseButton.Right)),
                 new("action watch", doings.WatchActions, () => ActionWatch.Now?.Forget(), busy: never),   // (what goes on this frame, for the support log - Doings.cs)
                 new("draw skin dots", () => skinDots.DrawSkin(handOverlay)) { Always = true }),
             UiLast: List(CrashNote.Phase.Ui, false,
