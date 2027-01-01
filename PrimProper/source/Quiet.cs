@@ -22,12 +22,17 @@ internal sealed class Quiet(Settings config, Pairs pairs, Phone phone, Fight fig
     internal bool Gpose { get; private set; } = true;
     internal bool Props => props.Count > 0 || theirProps || props.Games.Any() || Phones;
 
-    internal bool All => !(Phones || Fights || Bodies || Signs || Dangles || Hands || Swings || Gpose || Props);
+    /// <summary>Somebody carried, hands in each other's, somebody walked or asked about it.</summary>
+    internal bool Walks { get; private set; } = true;
+    internal required Func<bool> Together { private get; init; }
+
+    internal bool All => !(Walks || Phones || Fights || Bodies || Signs || Dangles || Hands || Swings || Gpose || Props);
 
     internal void Look() {
         Gpose = Moment.GPosing;
         bool phones = phone.IsOut || Gpose, fights = fight.Active || Gpose, signs = pairEmotes.CurrentDuo != null || Gpose, dangles = config.DangleParts != 0 || Gpose, held = Held(holds.Own) || touches.Lively || Gpose;
         var bodies = leans.Any || tipsiness.Drunk > 0 || tipsiness.High > 0 || tipsiness.Wired > 0 || tipsiness.Everyone.Count > 0 || crouching.Yours > 0 || Gpose;
+        var walks = Together() || Gpose;
         bool swings = false, theirs = false, touched = touches.Any;
         foreach(var r in pairs.All) {
             if(r.Owner == 0) continue;
@@ -38,11 +43,13 @@ internal sealed class Quiet(Settings config, Pairs pairs, Phone phone, Fight fig
             held |= Held(r.Hands);
             swings |= r.Grabs.FreeSwing[0] != 0 || r.Grabs.FreeSwing[1] != 0;
             theirs |= r.Props.RpProps.Count > 0;
+            walks |= r.Carry.Carries.Count > 0 || r.Hand.Any || r.Hand.AsksMe || r.Walk.Lead != null;
             touched |= r.Grabs.Touch[0] != null || r.Grabs.Touch[1] != null;
             bodies |= r.Standing.Leans is { Length: > 0 } || r.Standing.Stance != null || r.Standing.Legs != null || r.Drink.Drunk > 0 || r.Drink.High > 0 || r.Drink.Wired > 0 ||
                 r.PassingOut.Out != null || r.PassingOut.OutShown != null || r.Crouching.Crouch > 0;
         }
-        (Phones, Fights, Signs, Dangles, Hands, Bodies, Moves, Swings, theirProps) = (phones, fights, signs, dangles, held, bodies || touched, bodies || touches.Any && !touches.Rests, swings, theirs);
+        Walks = walks;
+        (Phones, Fights, Signs, Dangles, Hands, Bodies, Moves, Swings, theirProps) = (phones, fights, signs, dangles, held, bodies || touched, bodies || touches.Any && !touches.Steady, swings, theirs);
     }
 
     private static bool Held(HandSlots hands) => hands[0] != null || hands[1] != null;

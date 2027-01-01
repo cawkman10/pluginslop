@@ -34,7 +34,7 @@ internal sealed class IdleWearers(Settings config, Scene scene, ActorSettings ac
         if(SelfActor() is { } me && me.Address == actor) {
             if(phone.IsOut && heldFaces.Mine != 0) return null;
             var c = config;
-            face = new(c.IdleFace, c.IdleFaceStrength, c.IdleFaceTongue, false,
+            face = new(c.IdleFace, c.IdleFaceStrength, c.IdleFaceTongue, c.IdleFaceDrool,
                 c.IdleFaceLinked ? ClampIdleStrength(c.IdleFaceStrength) : MouthStrength(c.IdleMouthStrength),
                 c.IdleFaceLinked ? ClampIdleStrength(c.IdleFaceStrength) : MouthStrength(c.IdleCheekStrength),
                 CombinedMouth(c), default);

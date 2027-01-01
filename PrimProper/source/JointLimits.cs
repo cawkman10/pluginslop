@@ -23,6 +23,7 @@ internal sealed class ArmsHeldBack(Scene scene, FreeArms freeArms) {
 
     private readonly HashSet<nint> actors = new();
     private readonly BoneSet touched = new();
+    private readonly BoneMap<hkQsTransformf> before = new();
     private int logged;
     private DateTime loggedAt;
 
@@ -84,7 +85,7 @@ internal sealed class ArmsHeldBack(Scene scene, FreeArms freeArms) {
             if(!float.IsFinite(by.W + by.X + by.Y + by.Z)) continue;
             var at = ToVector(bone->Translation);
             // (what's been written on these bones noted as it is now - so it isn't taken for new animation next frame)
-            var before = new BoneMap<hkQsTransformf>();
+            before.Clear();
             foreach(var i in Subtree(hand, pose, index)) { var b = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate); if(b != null) before[i] = *b; }
             touched.Clear();
             RotateSubtree(hand, pose, index, at, by, touched);

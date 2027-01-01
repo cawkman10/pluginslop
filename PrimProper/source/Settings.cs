@@ -26,6 +26,7 @@ public sealed class Settings : IPluginConfiguration {
     // what someone you haven't set anything for starts with (the cog's Consent tab): asked each time unless ticked - grabs and slaps shown unless unticked
     public bool DefHandsOk, DefLeashOk, DefCarryOk, DefKissOk, DefUndressOk, DefDpsOk;
     public bool DefTouchOk = true;
+    public bool WalkWhenHolding = true;         // (hand in hand, or carrying somebody: at a walk)
     public bool? DefThrowOk, DefFluidsOk;     // (thrown items, 18+ fluids - null: as Touch, which was all three once. Put in as it loads: ConsentRules.cs)
     internal bool DefThrows { get => DefThrowOk ?? DefTouchOk; set => DefThrowOk = value; }
     internal bool DefFluids { get => DefFluidsOk ?? DefTouchOk; set => DefFluidsOk = value; }
@@ -154,6 +155,7 @@ public sealed class Settings : IPluginConfiguration {
     public int IdleFaceMouth;                // (combined: the mouth's expression - 0: none, the mouth left as it is)
     public List<IdleFacePreset>? IdleFaceFavorites = new();   // (saved idle faces, by name - IdleFace.cs)
     public bool IdleFaceTongue;  // ...the tongue out
+    public bool IdleFaceDrool;   // ...drooling (off the lip: with the tongue in)
     public string? FacePoseFolder;             // (where Export Pose saved last)
     public float IdleFaceTongueLift;            // ...the tongue tipped up (+) or down (-), degrees
     public bool RoomEcho;                       // DPS impacts (yours, as the one entered): the room around them - pairs hear it so

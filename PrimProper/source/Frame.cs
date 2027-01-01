@@ -21,15 +21,15 @@ public sealed partial class Plugin {
         var heldBar = new HeldWindows(() => 1ul << 32 | (uint)HashCode.Combine(quickBar.Draft != null, UiScale));
         Action rpProps = () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); propsFrame.Update(); };
         var held = new HeldStandIns();   // (whose phone or stick is in a hand this frame)
-        var quiet = new Quiet(config, pairs, phone, fight, leans, props, holds, crouching, tipsiness, pairEmotes, touches);
+        var quiet = new Quiet(config, pairs, phone, fight, leans, props, holds, crouching, tipsiness, pairEmotes, touches) { Together = () => heldHands.Any || carrying.Any || following.Together || leading.Any };
         // (what a part goes by to be left out while there's nothing for it to do: FrameSteps.cs, Quiet.cs)
         Func<bool> never = () => quiet.Gpose, posing = () => Posing || quiet.Gpose, someProps = () => quiet.Props, someGames = () => quiet.Props || games.Owes.Any, somePhone = () => quiet.Phones || phoneBodies.Holders.Count > 0,
             someBody = () => quiet.Bodies || standing.Any || passedOut.Any, someHands = () => quiet.Hands || quiet.Swings || interaction.OverlayUp || grabbing.AnySwung, someFight = () => quiet.Fights || consents.FightAsked;
         var phoneWas = true;
         // (each worked out some thirty times a second and carried on in between, but where something needs every frame: Between.cs)
-        frames.Bones = new Between(() => !(quiet.Gpose || quiet.Fights || quiet.Hands || quiet.Moves || phone.IsOut || standing.Any || passedOut.Any || interaction.OverlayUp || handleGhost.Lit || HiddenHead.Any || quiet.Signs && pairEmotes.CurrentDuo != null ||
-            props.Games.Any() || games.HasYou || walker.HasYou || standIns.Count > 0 || mouseOwner.Dragging != null || !config.Enabled), () => quiet.Dangles, looseModels.Shown, (what, ex) => Log.Error(ex, $"{PluginInfo.PluginName}: {what} failed - worked out in every frame from now on."));
-        frames.Calm = () => quiet.All && !faces.Any && !signs.Any && !standing.Any && !passedOut.Any && !walker.HasYou && !games.HasYou && !interaction.OverlayUp && !handleGhost.Lit && !mouseOwner.KeepsClicks && !mouseOwner.BlocksGrab && mouseOwner.Dragging == null &&
+        frames.Bones = new Between(() => !(quiet.Gpose || quiet.Fights || quiet.Hands || quiet.Moves || phone.IsOut || standing.Any || passedOut.Any || interaction.OverlayUp || handleGhost.Lit || HiddenHead.Any || quiet.Signs && pairEmotes.CurrentDuo != null || carrying.Any && !carrying.Steady ||
+            props.Games.Any() || games.HasYou || walker.HasYou && !(carrying.Any || heldHands.With.Count > 0) || standIns.Count > 0 || mouseOwner.Dragging != null || !config.Enabled), () => quiet.Dangles, () => touches.Any && !touches.Rests || carrying.Any && !carrying.Rests, looseModels.Shown, (what, ex) => Log.Error(ex, $"{PluginInfo.PluginName}: {what} failed - worked out in every frame from now on."));
+        frames.Calm = () => quiet.All && !quiet.Walks && !faces.Any && !signs.Any && !standing.Any && !passedOut.Any && !walker.HasYou && !games.HasYou && !interaction.OverlayUp && !handleGhost.Lit && !mouseOwner.KeepsClicks && !mouseOwner.BlocksGrab && mouseOwner.Dragging == null &&
             !HiddenHead.Any && !soundPlayer.Any && standIns.Count == 0 && !heldFaces.Any && keys.Capturing == 0 && !consents.FightAsked && !phoneWas && config.IdleFace == 0 && signSelection.Mine.Kind == Gesture.None;
         frames.Around = play => {
             weaponFollow.Note();
@@ -37,6 +37,7 @@ public sealed partial class Plugin {
             weaponFollow.Follow();
             looseModels.LooseUnposed();
             propsFrame.InBetween();
+            if(drool.Any) drool.Step();
         };
         var doings = new Doings(names, holds, phone, fight, pairs.All);
         return new FrameLists(
@@ -79,6 +80,7 @@ public sealed partial class Plugin {
                 new("stand-ins unheld", () => standIns.HideUnheld(held)),
                 new("fight: pose", fight.ApplyFight, busy: () => quiet.Fights || quiet.Bodies || Posing),
                 new("kiss: pose", kissFrame.Apply, busy: () => Posing || quiet.Bodies || quiet.Phones),
+                new("carry: pose", carryPoser.ApplyCarry, carryPoser.ClearCarryPoses, busy: () => scene.Carries.Count > 0 || carryPoser.Posed),
                 new("dangle", () => dangles.ApplyDangle(config), busy: () => quiet.Dangles || dangles.Any),
                 new("limits", armsHeldBack.Apply, busy: posing),
                 new("hit by something", staggers.Apply, busy: () => staggers.Any),
@@ -88,6 +90,7 @@ public sealed partial class Plugin {
                 new("free elbows seen", () => grabbing.SeeFreeElbows(ownActors.HandsShown, interaction.OverlayUp), busy: someHands),
                 new("bodies measured", MeasuredBodies.Jiggled, busy: posing),
                 new("faces", faceReasons.Apply, busy: () => faces.Any || quiet.Signs || quiet.Bodies || quiet.Props || quiet.Phones || signSelection.Mine.Kind != Gesture.None),
+                new("drool", drool.Step, drool.Clear, busy: () => drool.Any),   // (after the faces: off the lip as it's posed)
                 new("hair", hairFalls.HairEnd),              // (the heads as posed: their hair hung from them)
                 new("throats", propFaces.Throats, busy: someProps),
                 new("legs: who to measure", legMeasures.Find, busy: posing),
@@ -136,7 +139,7 @@ public sealed partial class Plugin {
                 new("crouch", crouchFrame.Update, busy: () => quiet.Bodies || crouchFrame.Held),
                 new("gpose", gposeSession.GposeTick, busy: never),
                 // (it failed: nothing of a moment ago goes on steering you / holding your keys)
-                new("walk to your place", seatWalk.Tick, walker.Stop, busy: () => quiet.Props || walker.HasYou),
+                new("walk", following.Tick, following.Stop, busy: () => quiet.Props || walker.HasYou || quiet.Walks || !following.Idle) { Always = true },     // (in every frame: whoever leads you is drawn by it)
                 new("first person camera", walker.TurnFirstPersonCamera) { Always = true },
                 new("target circle", targetCircle.Update, busy: never),
                 new("C+ undo (draw)", drawnDeltas.Update),
@@ -147,12 +150,15 @@ public sealed partial class Plugin {
                 new("render order", () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds), busy: never),
                 new("held faces", () => heldFaces.Apply(phone.IsOut), busy: () => heldFaces.Any || quiet.Gpose || quiet.Phones),               // (the face poses held - yours and pairs')
                 new("phone crowd", () => phoneCrowd.Find(phone.IsOut), busy: somePhone),
-                new("standard movement", () => walker.GameSettingsTick((phone.IsOut ? StandardWhy.Phone : 0) | (fight.Active ? StandardWhy.Fight : 0), walker.HasYou || games.HasYou || phone.IsOut || fight.Active), busy: () => quiet.Phones || quiet.Fights || quiet.Props || walker.HasYou),   // (legacy movement: standard while you fight or have the phone out - StandardMovement.cs. The camera doesn't swing round after you meanwhile - StillCamera.cs)
+                new("standard movement", () => walker.GameSettingsTick((phone.IsOut ? StandardWhy.Phone : 0) | (fight.Active ? StandardWhy.Fight : 0) | following.Why, walker.HasYou || games.HasYou || phone.IsOut || fight.Active || following.Together), busy: () => quiet.Walks || quiet.Phones || quiet.Fights || quiet.Props || walker.HasYou),   // (legacy movement: standard while you fight or have the phone out - StandardMovement.cs. The camera doesn't swing round after you meanwhile - StillCamera.cs)
                 new("phone", () => { phone.Update(); phoneWas = phone.IsOut; }, busy: () => phoneWas || phone.IsOut) { Always = true },
                 new("game bars", games.Bars, games.Bars, busy: someGames), new("props to come", propsToCome, busy: never),   // (before the props: what's been downloaded is taken in this frame - PropFetch.cs)
                 new("rp props", FrameTime.WithBones(rpProps), props.Clear, busy: someProps),
                 new("rp tumble", FrameTime.WithBones(throwing.UpdateRpTumble), throwing.RpTumbleClear, busy: () => quiet.Props || throwing.Any),   // (on its own: one bad throw doesn't take everybody's props)
                 new("leans and tipsy", () => { touches.Update(); leanFrame.UpdateLeans(games.Around.HasYou); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); }, () => { leans.Clear(); touches.Clear(); tipsiness.Forget(); standing.Clear(); }, busy: someBody),
+                new("carry", carrying.Update, carrying.Clear, busy: () => quiet.Walks || carrying.Any),
+                new("holding hands", heldHands.Update, heldHands.Clear, busy: () => quiet.Walks || heldHands.Any),
+                new("leading", () => leading.Update(lastDt), leading.Clear, busy: () => quiet.Walks || leading.Any) { Always = true },
                 new("passed out", FrameTime.WithBones(passedOut.Update), passedOut.Clear, busy: someBody),
                 new("sign handles", () => { handleGhost.BeginHandles(); signHandles.Draw();
                     ballGame.RpShoutsDrawn(static () => UiScale, Look.BigText); propHandles.Draw(throwing.RpTossAims(tipsyScreen) || throwing.RpThrowAims(propBubbles.Input, tipsyScreen), rpWindow.IsOpen, placeByGrab.ShownAt);

@@ -30,8 +30,8 @@ internal sealed class CrowdOne {
     internal bool Look { get; private set; }
 
     internal SignChoice Sign => sign;
-    /// <summary>The face you gave them, if they can wear it (a Lalafell: an everyday one).</summary>
-    internal IdleFacePreset? Face => Poses && worn is { } its && (!Small || EverydayOnly(its)) ? its : null;
+    /// <summary>The face you gave them, if they can wear it (a Lalafell: a plain one).</summary>
+    internal IdleFacePreset? Face => Poses && worn is { } its && (!Small || PlainFace(its)) ? its : null;
     /// <summary>...and which line of the list it came from.</summary>
     internal FacePick Picked { get; private set; }
     /// <summary>A sign or a face is set for them, whether they can have it or not.</summary>

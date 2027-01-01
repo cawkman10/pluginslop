@@ -102,7 +102,7 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Breath bre
         var frame = ++looked;
         void Shown(nint who, OutBody? o) { if(who == 0 || o == null || o.Stage == RpSleepy.Stage.Awake || !config.Enabled || !Presence.Has(who)) return; o.Seen = frame; shown[who] = o; }
         Shown(me, mine);
-        foreach(var remote in remotes.Values) { OutTheirs(remote, dt); if(!SelfLalafell) Shown(remote.Owner, remote.PassingOut.OutShown); }
+        foreach(var remote in remotes.Values) { OutTheirs(remote, dt); Shown(remote.Owner, remote.PassingOut.OutShown); }
         List<nint>? gone = null;
         foreach(var (who, o) in shown) if(o.Seen != frame) (gone ??= new()).Add(who);
         if(gone != null) foreach(var who in gone) shown.Remove(who);

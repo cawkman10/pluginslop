@@ -167,13 +167,24 @@ internal sealed class LeanHand {
         ShownAlong = ShownAlong == Vector3.Zero ? Along : SafeNormal(Vector3.Lerp(ShownAlong, Along, turns), Along);
         // (the fingers last, as it lands)
         var closes = 1 - MathF.Exp(-dt * (far > .05f ? 4 : 13));
-        for(var i = 0; i < LeanBends; i++) shownBends[i] += (Bends[i] - shownBends[i]) * closes;
+        for(var i = 0; i < LeanBends; i++) {
+            var off = Bends[i] - shownBends[i];
+            if(off != 0) shownBends[i] = MathF.Abs(off) < .05f ? Bends[i] : shownBends[i] + off * closes;   // (degrees)
+        }
         return far;
     }
 
     internal RpGripped PalmHold() => new(new RpHow(RpHoldKind.Palm, 0), shape, new Vector3(LeanAlong, .15f, 0), Vector3.UnitY, Vector3.UnitX);
-    internal void ShapeShown(RpHandForm form) => LeanShape(shape, form, shownBends);
+    private readonly float[] shapedBy = new float[LeanBends];
+    private RpHandForm? shapedFor;
+    internal void ShapeShown(RpHandForm form) {
+        if(ReferenceEquals(shapedFor, form) && shownBends.AsSpan().SequenceEqual(shapedBy)) return;   // (still as it lies)
+        LeanShape(shape, form, shownBends);
+        shapedFor = form;
+        shownBends.CopyTo(shapedBy, 0);
+    }
     internal float[] PreviewShape(RpHandForm form) {
+        shapedFor = null;
         if(Thick <= 0) LeanShape(shape, form, Bends);
         return shape;
     }
@@ -188,6 +199,8 @@ internal sealed class LeanHand {
         (At, Out, Fingers, Along) = (at, SafeNormal(out_, Out), SafeNormal(fingers, Fingers), along == Vector3.Zero ? Along : SafeNormal(along, Along));
         if(Slap != null) (ShownAt, ShownOut, ShownFingers, ShownAlong, Shown) = (At, Out, Fingers, Along, true);
     }
+    /// <summary>In somebody's hand (HeldHands.cs): there, closed round it.</summary>
+    internal void Hold(Vector3 at, Vector3 out_, Vector3 fingers, float[] bends) { Ride(at, out_, fingers, default); Bends = bends; }
     /// <summary>A slap: the arm's swung back from the spot, not brought to it.</summary>
     internal SlapSwing? Slap { get; private set; }
     internal void NoSlap() { Slap = null; LetGo(); }

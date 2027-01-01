@@ -7,8 +7,9 @@ namespace GrabbySlappy;
 // While a click or grab takes over from following, leave the toggle as it was.
 internal enum WalkPace { Keep, Restore, Walk, Run }
 
-/// <summary>Where to walk to, which way to look there, how fast.</summary>
-internal readonly record struct WalkOrder(Vector3? Target, float Facing, WalkPace Pace);
+/// <summary>Where to walk to, which way to look there, how fast. FollowingSince: after a pair, keys held from before that don't count. Carried: a key of yours doesn't take
+/// the lead; Locked: nor does it move you.</summary>
+internal readonly record struct WalkOrder(Vector3? Target, float Facing, WalkPace Pace, DateTime? FollowingSince = null, bool Carried = false, bool Locked = false);
 
 /// <summary>Hooks game movement input to steer, jump, click-to-move, or lock the player while following, leashed, or carried.</summary>
 internal sealed partial class Walker(Settings mainConfig, Action save, Walker.Input input) {
@@ -40,7 +41,7 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
     internal bool Arrived { get; private set; }
     internal bool CarryLocked => carriedLocked;
     /// <summary>It's us who have you walk just now, not your keys.</summary>
-    internal bool HasYou => walkTarget != null;
+    internal bool HasYou => walkTarget != null || carriedLocked;
     internal void ResetArrival() => Arrived = false;
     private bool steerSaid, blockedSaid, userInputWas;
     private DateTime userInputFrom;
@@ -336,6 +337,7 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
     internal void SetOrder(WalkOrder order) {
         walkTarget = order.Target;
         walkFacing = order.Facing;
+        (walkFollowingSince, onPairLeash, carriedLocked) = (order.FollowingSince, order.Carried, order.Locked);
         if(order.Pace == WalkPace.Restore) { if(!wades) RestoreWalkToggle(); }
         else if(order.Pace != WalkPace.Keep) SetWalkToggle(order.Pace == WalkPace.Walk);
     }
@@ -344,5 +346,6 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
         walkTarget = null;
         walkFacing = float.NaN;
         walkFollowingSince = null;
+        onPairLeash = carriedLocked = false;
     }
 }

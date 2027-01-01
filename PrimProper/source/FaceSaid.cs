@@ -23,7 +23,7 @@ internal static class FaceSaid {
         var mouth = s.IdleFaceLinked && combined < 0 ? "" : FormattableString.Invariant(
             $",{(s.IdleFaceLinked ? ClampIdleStrength(s.IdleFaceStrength) : MouthStrength(s.IdleMouthStrength)):0.##},{(s.IdleFaceLinked ? ClampIdleStrength(s.IdleFaceStrength) : MouthStrength(s.IdleCheekStrength)):0.##}");
         if(combined >= 0) mouth += FormattableString.Invariant($",{combined}");
-        var state = FormattableString.Invariant($",\"idf\":[{eyes},{ClampIdleStrength(s.IdleFaceStrength):0.##},{(s.IdleFaceTongue ? 1 : 0)},0,{Math.Clamp(s.IdleFaceTongueLift, -TongueLiftMost, TongueLiftMost):0.#}{mouth}]");
+        var state = FormattableString.Invariant($",\"idf\":[{eyes},{ClampIdleStrength(s.IdleFaceStrength):0.##},{(s.IdleFaceTongue ? 1 : 0)},{(s.IdleFaceDrool && !s.IdleFaceTongue ? 1 : 0)},{Math.Clamp(s.IdleFaceTongueLift, -TongueLiftMost, TongueLiftMost):0.#}{mouth}]");
         // (gives way to an animation's own expression: its own key - not said, older ones': worn over it, as ever)
         if(!s.IdleFaceInEmotes && !phoneUp) state += ",\"idfe\":0";
         // (the tongue swung left / right: its own key - older ones leave it)
@@ -44,12 +44,13 @@ internal static class FaceSaid {
         if(mouthStyle > 0 && mouthStyle == id) mouthStyle = -1;
         if(IdleLookFor(id) == null && mouthStyle <= 0) return;
         var tongue = a.GetArrayLength() > 2 && a[2].NumInt32(out var t) && t == 1;
+        var drool = !tongue && a.GetArrayLength() > 3 && a[3].NumInt32(out var wet) && wet == 1;
         var mouth = a.GetArrayLength() > 5 && a[5].NumSingle(out var blend) && float.IsFinite(blend)
             ? MouthStrength(blend) : ClampIdleStrength(strength);
         // (the cheeks: their own - else with the upper face, as before they had one)
         var cheeks = a.GetArrayLength() > 6 && a[6].NumSingle(out var puff) && float.IsFinite(puff)
             ? MouthStrength(puff) : ClampIdleStrength(strength);
-        remote.Expression.IdleFace = (id, ClampIdleStrength(strength), tongue, false, mouth, cheeks, mouthStyle);
+        remote.Expression.IdleFace = (id, ClampIdleStrength(strength), tongue, drool, mouth, cheeks, mouthStyle);
         if(a.GetArrayLength() > 4 && a[4].NumSingle(out var tipped) && float.IsFinite(tipped)) remote.Expression.IdleTongueLift = Math.Clamp(tipped, -TongueLiftMost, TongueLiftMost);
     }
 }

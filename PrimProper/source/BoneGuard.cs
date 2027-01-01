@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 /// game had it, all of it. (Skin stretched over half the world, in every pass there is, can take the driver down - and the game with it.)
 /// The bone update's own thread.</summary>
 internal static unsafe class BoneGuard {
-    private const float Far = 12, FarMore = 400;                  // (metres it may be off where the game had it; ...and from the middle of the model)
+    private const float Far = 25, FarMore = 400;                  // (metres it may be off where the game had it: somebody carried, a good way ahead of their own feet - CarryPoser.cs; ...and from the middle of the model)
     private const float Big = 30;                                  // (times its size)
 
     private sealed class Kept { public int Seen, Count; public nint Skeleton; public hkQsTransformf[] Was = []; }
@@ -23,7 +23,7 @@ internal static unsafe class BoneGuard {
     internal static int PutBack { get; private set; }
     internal static string Last { get; private set; } = string.Empty;
 
-    internal static void Begin() { round++; on = true; }
+    internal static void Begin() { round++; on = true; Between.Anew(); }
 
     /// <summary>A pose's about to be changed.</summary>
     internal static void Touch(hkaPose* pose) {
@@ -35,6 +35,12 @@ internal static unsafe class BoneGuard {
         if(kept.Was.Length < count) kept.Was = new hkQsTransformf[count];
         (kept.Seen, kept.Count, kept.Skeleton) = (round, count, (nint)pose->Skeleton);
         new ReadOnlySpan<hkQsTransformf>(pose->ModelPose.Data, count).CopyTo(kept.Was);
+    }
+
+    /// <summary>It's put back to how the game had it: that's what it goes back to if it goes wrong, not what we'd drawn.</summary>
+    internal static void Had(hkaPose* pose) {
+        if(on && OnBoneThread && poses.TryGetValue((nint)pose, out var kept) && kept.Seen == round && kept.Count == pose->ModelPose.Length)
+            new ReadOnlySpan<hkQsTransformf>(pose->ModelPose.Data, kept.Count).CopyTo(kept.Was);
     }
 
     /// <summary>All of it's posed. Null: all of it's fine. Else what was wrong first.</summary>

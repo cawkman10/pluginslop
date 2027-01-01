@@ -297,7 +297,7 @@ internal sealed class IdleFaceWindow(Settings config, WornFace worn, PhoneFaces 
         var was = TongueStyleOn(config);
         pick();
         var now = TongueStyleOn(config);
-        if(now && !was) config.IdleFaceTongue = true;
+        if(now && !was) (config.IdleFaceTongue, config.IdleFaceDrool) = (true, false);
         else if(was && !now) config.IdleFaceTongue = false;
     }
 
@@ -353,28 +353,35 @@ internal sealed class IdleFaceWindow(Settings config, WornFace worn, PhoneFaces 
         ImGui.Dummy(Vector2.Zero);
     }
 
-    /// <summary>The tongue.</summary>
+    private static readonly Vector4 DroolBlue = new(0.6f, 0.72f, 0.86f, 1f);   // (greyish blue)
+
+    // (one or the other: it drips off the lip, with the tongue in)
+    private void TongueTo(bool on) { config.IdleFaceTongue = on; if(on) config.IdleFaceDrool = false; changed = true; }
+    private void DroolTo(bool on) { config.IdleFaceDrool = on; if(on) config.IdleFaceTongue = false; changed = true; }
+
+    /// <summary>The tongue and the drool.</summary>
     private void Tongue() {
-        // (on its heading: the tongue as a small button - seen and switched folded too)
-        var headToggles = em * 1.24f;
-        if(!Fold("##idletongue", "Tongue", FontAwesomeIcon.GrinTongue, ref tongueOpen, headToggles + gap, room => {
+        // (on its heading: both as small buttons - seen and switched folded too)
+        var headToggles = 2 * (em * 1.24f) + gap;
+        if(!Fold("##idletongue", "Tongue and drool", FontAwesomeIcon.GrinTongue, ref tongueOpen, headToggles + gap, room => {
             var y = room.Y + em * .8f;
             var r = em * .62f;
             if(RoundToggle("##headtongue", new Vector2(room.X + r, y), config.IdleFaceTongue, TonguePink,
-                config.IdleFaceTongue ? "Tongue: on" : "Tongue: off", (d, c, col) => TongueGlyph(d, c, .72f, col))) {
-                config.IdleFaceTongue = !config.IdleFaceTongue;
-                changed = true;
-            }
+                config.IdleFaceTongue ? "Tongue: on" : "Tongue: off", (d, c, col) => TongueGlyph(d, c, .72f, col))) TongueTo(!config.IdleFaceTongue);
+            if(RoundToggle("##headdrool", new Vector2(room.X + 3 * r + gap, y), config.IdleFaceDrool, DroolBlue,
+                config.IdleFaceDrool ? "Drool: on" : "Drool: off", (d, c, col) => Look.IconText(d, c, FontAwesomeIcon.Tint, col, .7f))) DroolTo(!config.IdleFaceDrool);
         })) return;
-        var big = new Vector2(width, ImGui.GetFrameHeight() * 1.6f);
+        var big = new Vector2((width - gap) / 2, ImGui.GetFrameHeight() * 1.6f);
         var tongueOn = config.IdleFaceTongue;
-        if(Look.ActionButton("##idlefacetongue", null, null, big, tongueOn, TonguePink, Vector4.Lerp(Look.ActionBackground, TonguePink, 0.42f))) {
-            config.IdleFaceTongue = !tongueOn;
-            changed = true;
-        }
+        if(Look.ActionButton("##idlefacetongue", null, null, big, tongueOn, TonguePink, Vector4.Lerp(Look.ActionBackground, TonguePink, 0.42f))) TongueTo(!tongueOn);
         TongueLabel(tongueOn);
         Outline(tongueOn);
         if(ImGui.IsItemHovered()) PluginTip.Text("Opens the mouth even on closed-lip expressions.");
+        ImGui.SameLine(0, gap);
+        var droolOn = config.IdleFaceDrool;
+        if(Look.ActionButton("##idlefacedrool", FontAwesomeIcon.Tint, "Drool", big, droolOn, DroolBlue, Vector4.Lerp(Look.ActionBackground, DroolBlue, 0.42f))) DroolTo(!droolOn);
+        Outline(droolOn);
+        if(ImGui.IsItemHovered()) PluginTip.Text("Drips from the lower lip. Needs an expression, and the tongue in.");
         Slider("Tongue tilt",ref config.IdleFaceTongueLift,-TongueLiftMost,TongueLiftMost,0,false);
         Slider("Tongue side",ref config.IdleFaceTongueSide,-TongueLiftMost,TongueLiftMost,0,false);
     }
@@ -438,6 +445,7 @@ internal sealed class IdleFaceWindow(Settings config, WornFace worn, PhoneFaces 
         config.IdleFaceTongueLift = SettingsDefaults.IdleFaceTongueLift;
         config.IdleFaceTongueSide = SettingsDefaults.IdleFaceTongueSide;
         config.IdleFaceTongue = SettingsDefaults.IdleFaceTongue;
+        config.IdleFaceDrool = SettingsDefaults.IdleFaceDrool;
         changed = true;
     }
 
@@ -525,7 +533,7 @@ internal sealed class IdleFaceWindow(Settings config, WornFace worn, PhoneFaces 
             : eyes != null && mouth != null ? (eyes == mouth ? eyes : $"Eyes: {eyes}\nMouth: {mouth}")
             : eyes != null ? $"Eyes: {eyes}" : mouth != null ? $"Mouth: {mouth}" : "No expression";
         var extras = new List<string>();
-        if(fav.Tongue) extras.Add("tongue");
+        if(fav.Tongue) extras.Add("tongue"); else if(fav.Drool) extras.Add("drool");
         return extras.Count > 0 ? what + "\nWith " + string.Join(" and ", extras) + "." : what;
     }
 }

@@ -111,6 +111,10 @@ internal sealed class Faces(FacePoseExport export, Action<nint, double, bool> pe
     private readonly ConcurrentQueue<(nint Actor, double Start, float[] Clip)> voices = new();
 
     private FaceDemo? demo;
+    /// <summary>Somebody's drooling, and who (as their faces are this frame): the tongue in, nothing and nobody at their lips.</summary>
+    internal bool Drools { get { foreach(var m in moods.Values) if(m.DroolWanted) return true; return false; } }
+    internal void Drooling(List<nint> into) { foreach(var (who, m) in moods) if(m.DroolWanted && m.FacePosed && m.Idle && !m.Mouth && m.KissHide <= .01f && m.Motion.TongueMix <= .05f && m.Show >= .45f) into.Add(who); }
+
     /// <summary>The dev's demo of the styles, on you.</summary>
     internal FaceDemo Demo => demo ??= new(Impact, (who, heat, show) => Drive(who, heat, show));
 
@@ -324,7 +328,7 @@ internal sealed class Faces(FacePoseExport export, Action<nint, double, bool> pe
         m.IdleCheekStrength = worn?.Cheeks ?? 0;
         var on = worn != null || dps.On;
         m.TongueWanted = (worn?.Tongue ?? (m.Giver ? dps.GiverTongue : dps.Tongue)) && (on || shown) && !m.GameFaceOn && (m.Idle || m.Sign.Weight < .02f);   // (given way to an animation's own expression: the tongue in too)
-        m.DroolWanted = (worn?.Drool ?? dps.Drool) && (on || shown);
+        m.DroolWanted = worn is { Drool: true, Tongue: false };   // (an idle face's only, and never with the tongue out)
         m.Strength = on ? Math.Clamp(worn?.Strength ?? dps.Strength, 0f, m.Idle ? MaxIdleStrength : 1.5f) : 0f;
         if(shown) {
             m.StyleParts = FaceAll;

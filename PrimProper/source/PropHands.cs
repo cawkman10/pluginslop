@@ -301,8 +301,9 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     }
 
     /// <summary>Where someone is, for the scene: their lips, their shoulders, where each hand holds a thing by itself.
-    /// <paramref name="posing"/>: the arms that hold one put back as the game had them, to be posed from there.</summary>
-    internal unsafe bool RpTrack(nint who, bool posing = false) {
+    /// <paramref name="posing"/>: the arms that hold one put back as the game had them, to be posed from there. <paramref name="bare"/>: no props
+    /// anywhere, so the scene needn't know - the arms only.</summary>
+    internal unsafe bool RpTrack(nint who, bool posing = false, bool bare = false) {
         var pose = Pose(who, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var body = HandBody(who);
@@ -343,6 +344,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
             grips[side] = drawn.World(shoulder + Vector3.Transform(rest, heading) * arm.Length); grips[side].Y = MathF.Max(grips[side].Y, over);
             reach = MathF.Max(reach, arm.Length * 1.14f * rootScale.Y);
         }
+        if(bare) return true;
         Span<Vector3> pockets = stackalloc Vector3[2];
         var hips = RpPockets(body, pose, drawn, pockets); Dry.Pockets(pockets, over);
         var mouth = RpMeasureMouth(who, posing, body, pose, head, headAt, headTurn, drawn, out var corner);

@@ -70,6 +70,13 @@ internal sealed class Mouths : Fact<OralLink> {
 internal sealed class Carries : Fact<CarryPair> {
     internal static readonly Carries None = new([]);
     private Carries(CarryPair[] all) : base(all) { }
+    internal static Carries Of(Carries was, List<CarryPair>? now) => was.Same(now) ? was : now is { Count: > 0 } ? new(now.ToArray()) : None;
+
+    /// <summary>That arm of theirs is the carry's: it holds somebody, or hangs on whoever carries them (sat or stood on the shoulders, it's their own).</summary>
+    internal bool Takes(nint who, int side) {
+        foreach(var c in All) if(c.Weight > .001f && (c.Carrier == who && CarryData.Holds(c.Kind, side) || c.Carried == who && c.Kind is not (CarryData.Astride or CarryData.StandOn))) return true;
+        return false;
+    }
 
     /// <summary>...and it has begun to move them.</summary>
     internal bool Moves(nint who) {

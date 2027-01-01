@@ -43,7 +43,11 @@ internal sealed class PropEffects(PropsSeen seen, PropPicture picture, SmokeAir 
     private bool was;                                      // (smoke was on, the last time)
 
     /// <summary>Something's still in the air, or drawn.</summary>
-    internal bool Any => air.Count > 0 || smoke.AnyBesides || pours.Any || picture.Overlay.Has(OverlayLayer.Smoke) || picture.Overlay.Has(OverlayLayer.Pour);
+    internal bool Any => air.Count > 0 || smoke.AnyBesides || pours.Any || picture.Overlay.Has(OverlayLayer.Smoke) || pours.Drips.Count == 0 && picture.Overlay.Has(OverlayLayer.Pour);
+
+    /// <summary>What drips off somebody's lip this frame (Drool.cs), and shown as it is now.</summary>
+    internal List<Drool.Bit> Drips => pours.Drips;
+    internal void ShowDrips() => pours.Draw();
 
     /// <summary>What somebody else has in the air with it: drawn with the rest.</summary>
     internal void Also(Func<bool> any, Func<SmokePuff[], int, Vector3, int> drawn) => smoke.Also(any, drawn);

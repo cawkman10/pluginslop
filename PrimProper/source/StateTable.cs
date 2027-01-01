@@ -10,6 +10,9 @@ public sealed partial class Plugin {
     private StateOut MakeStateOut() => new([
         new("hands", touches.State),   // (first, and always said: without "h" an original doesn't read the state)
         new("no", refusals.State),
+        new("hold hands", text => { consents.HandsState(text); text.Append(",\"lg\":").Append(letGo.Count); }),
+        new("carry", carrying.State),
+        new("lead", leading.State),
         new("touch", consents.Touch.State),
         new("lean", () => arms.ArmLeanState(hands)),
         new("pair emote", pairEmotes.DuoPacket),
@@ -35,6 +38,9 @@ public sealed partial class Plugin {
     private StateIn MakeStateIn() => new([
         // (what they agree to, what they refuse and their letting go: before anything else)
         new("hands", PeopleHands.Receive),
+        new("hold hands", (r, d) => { Consents.HandsHeard(r, d, pairRoster.Uid); heldHands.HearLetGo(r, d); }),
+        new("carry", carrying.Receive),
+        new("lead", Leading.Receive),
         new("asks", (r, d) => refusals.Receive(r, d, touches)),
         new("touch", consents.Touch.ReceiveTouch),
         new("pair emote", (r, d) => {

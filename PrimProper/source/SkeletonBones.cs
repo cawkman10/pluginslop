@@ -14,6 +14,20 @@ namespace GrabbySlappy;
 
 // Somebody's bones in the game's memory: found, and read. Whatever reads or poses one comes through here.
 internal static unsafe partial class Skeletons {
+    internal static bool ModelPoint(nint actor, Body body, string name, out Vector3 position) {
+        position = default;
+        var pose = Pose(actor, out _);
+        if(pose == null) return false;
+        var index = BoneIndex(body, pose, name);
+        if(index < 0) return false;
+        // only looked at - never "synced": asked from the UI (the circles, every frame while the key's held), a sync
+        // there changed how Customize+ turned the arms afterwards (the hands moved while the key was held)
+        if(!PeekModel(pose, index, out var bone)) return false;
+        var t = bone.Translation;
+        position = new Vector3(t.X, t.Y, t.Z);
+        return float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z);
+    }
+
     /// <summary>The body's pose (the main skeleton: everything we touch is in it). Null: not drawn as a person, or not there
     /// any more - whatever address is kept somewhere, nobody gone is read. (<paramref name="reader"/>: for the log.)</summary>
     internal static unsafe hkaPose* Pose(nint actor, out Skeleton* skeleton, [CallerMemberName] string reader = "") {

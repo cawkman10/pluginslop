@@ -14,6 +14,8 @@ internal static class TouchSpots {
     };
     private static readonly string[] ArmBones = { "j_ude", "j_te_", "j_sako", "n_hkata", "n_hhiji", "n_hte", "j_hito", "j_naka", "j_kusu", "j_ko_", "j_oya", "iv_hito", "iv_naka", "iv_kusu", "iv_ko_", "iv_oya" };
 
+    private static readonly int[] hands = [Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Hand && z.Bone == "j_te_l"), Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Hand && z.Bone == "j_te_r")];
+    internal static int HandZone(int side) => hands[side];
     internal static bool NeverZone(ZoneKind kind) => LalaOff(kind);
 
     /// <summary>The bone a point follows most.</summary>

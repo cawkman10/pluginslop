@@ -38,5 +38,6 @@ internal static class IdleFaces {
 
     internal static int FaceGroup(int id) => id >= 200 ? 2 : EverydayFace(id) ? 1 : 0;
     internal static bool EverydayFace(int id) => id is >= 100 and < 200 or 4;
-    internal static bool EverydayOnly(IdleFacePreset f) => (f.Face == 0 || EverydayFace(f.Face)) && (!f.Combine || f.Mouth == 0 || EverydayFace(f.Mouth)) && !f.Tongue && !f.Drool;
+    /// <summary>A face a Lalafell in your picture can be given: any of them, drool too, and the tongue out only where that's the expression.</summary>
+    internal static bool PlainFace(IdleFacePreset f) => !f.Tongue || f.Face == 220 || f.Combine && f.Mouth == 220;
 }

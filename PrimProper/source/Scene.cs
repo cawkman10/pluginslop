@@ -10,6 +10,9 @@ internal abstract class Fact<T>(T[] all) where T : IEquatable<T> {
     protected T[] All => all;
     internal int Count => all.Length;
     public ReadOnlySpan<T>.Enumerator GetEnumerator() => new ReadOnlySpan<T>(all).GetEnumerator();
+
+    /// <summary>(For the maker) the same as this, in the same order: this one stays.</summary>
+    protected bool Same(List<T>? now) => all.AsSpan().SequenceEqual(CollectionsMarshal.AsSpan(now));
 }
 
 /// <summary>What's going on in this frame that many ask about: who is with whom. Each fact has one maker, who publishes it whole; everybody else
@@ -43,6 +46,15 @@ internal sealed class Scene(Dictionary<nint, KissStance> stances, Dictionary<nin
 
     // (before "carry: pose" the hands, phones and others still see the last frame's)
     private readonly HashSet<nint> carryPosed = new(), carryCarriers = new();
+
+    /// <summary>"carry: pose" begins.</summary>
+    internal void BeginCarryPose() {
+        carryPosed.Clear();
+        carryCarriers.Clear();
+    }
+    internal bool MarkCarrier(nint who) => carryCarriers.Add(who);   // (the first one they carry gets their arms)
+    internal void MarkCarried(nint who) => carryPosed.Add(who);
+    internal void Publish(Carries carries) => Carries = carries;
 
     /// <summary>Posed as the one carried. They can carry somebody else on top of that.</summary>
     internal bool CarryMoved(nint who) => carryPosed.Contains(who);

@@ -42,6 +42,9 @@ internal sealed class RemotePlayer {
     internal GrabsSide Grabs = new();
     internal GamesSide Games { get; } = new();
     internal ConsentSide Consent = new();
+    internal readonly CarrySide Carry = new();
+    internal readonly HandSide Hand = new();
+    internal readonly WalkSide Walk = new();
     internal LeashesSide Leashes = new();
     internal KissSide Kiss = new();
     internal ExpressionSide Expression = new();

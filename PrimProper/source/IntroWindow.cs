@@ -27,6 +27,8 @@ internal sealed class IntroWindow : Window {
         ("/proper games", "Races, pool, cards, chess, darts and the fight"),
         ("/proper phone", "Take out a phone, or put it away"),
         ("/proper dangle", "Let your limbs hang loose"),
+        ("/proper hold hands", "Take the hand of the pair you target. They're asked first"),
+        ("/proper carry", "Pick up the pair you target. They're asked first"),
         ("/proper faces", "Wear an expression"),
         ("/proper signs", "Hand signs and pair emotes"),
         ("/proper props", "Drinks, smokes, books and more"),

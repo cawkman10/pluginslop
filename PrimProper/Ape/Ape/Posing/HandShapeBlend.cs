@@ -60,7 +60,8 @@ public static partial class HandShapes
 public sealed class HandShapeEase
 {
     private readonly TurnEase[] joints = new TurnEase[14];
-    private readonly float[] shown = new float[84];
+    private readonly float[] shown = new float[84], told = new float[84];
+    private int same;                                          // (how often it was told that one, since it came to rest in it)
 
     public HandShapeEase()
     {
@@ -71,12 +72,16 @@ public sealed class HandShapeEase
     public void Reset()
     {
         foreach (var joint in joints) joint.Reset();
+        same = 0;
     }
 
     /// <summary>The shape to show, in the layout <see cref="HandShapes.JointTurns"/> reads. Null when it's the one told. The array is refilled
     /// by the next step.</summary>
     public float[]? Step(ReadOnlySpan<float> shape, float seconds, in JumpRule rule)
     {
+        var again = shape.Length == told.Length && shape.SequenceEqual(told);
+        if (again && same >= 2) return null;
+        if (!again) { same = 0; if (shape.Length == told.Length) shape.CopyTo(told); }
         Span<Quaternion> links = stackalloc Quaternion[14];
         HandShapes.JointTurns(shape, links);
         var easing = false;
@@ -85,6 +90,7 @@ public sealed class HandShapeEase
             links[i] = joints[i].Step(links[i], seconds, rule);
             easing |= joints[i].Easing;
         }
+        same = again && !easing ? same + 1 : 0;
         if (!easing) return null;
         HandShapes.FromJointTurns(links, shown);
         return shown;

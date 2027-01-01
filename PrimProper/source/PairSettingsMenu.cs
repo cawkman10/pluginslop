@@ -9,6 +9,8 @@ internal static partial class Look {
     internal static FontAwesomeIcon PermissionIcon(string name) => name switch {
         "Pair Emotes" => FontAwesomeIcon.UserFriends,
         "Touch" => FontAwesomeIcon.HandPaper,
+        "Hands" or "Hold hands" => FontAwesomeIcon.HandHoldingHeart,
+        "Carry" => FontAwesomeIcon.PeopleCarry,
         "Thrown items" or "Throws" => FontAwesomeIcon.BaseballBall,
         _ => FontAwesomeIcon.UserShield,
     };
@@ -16,6 +18,10 @@ internal static partial class Look {
     internal static void ThrowsTip() {
         if(ImGui.IsItemHovered()) PluginTip.Text("Thrown items.\nOn: what they throw can hit you.\nOff: it goes past you. They aren't asked or told.");
     }
+
+    internal static void PermissionTip(string name) { if(name == "Touch") TouchTip(); else if(name == "Carry") CarryTip(); else if(name == "Hold hands") HandsTip(); else ThrowsTip(); }
+    internal static void HandsTip() { if(ImGui.IsItemHovered()) PluginTip.Text("Hold hands.\nOn: they can take your hand and walk with you without asking.\nOff: you're asked each time."); }
+    internal static void CarryTip() { if(ImGui.IsItemHovered()) PluginTip.Text("Carry.\nOn: they can pick you up without asking.\nOff: you're asked each time."); }
 
     internal static void TouchTip() {
         if(ImGui.IsItemHovered()) PluginTip.Text("Touch.\nOn: they can put a hand on you or slap you. Never the bust or the pelvis, whatever plugin they have.\nOff: their hands don't land on you.");
@@ -75,6 +81,8 @@ internal sealed class PairSettingsMenu(Settings config, PairList pairList, PairS
         ImGui.PushStyleColor(ImGuiCol.HeaderActive, Look.RaisedHeld);
         ImGui.TextDisabled("Permissions");
         var changed = Toggle("Touch", ref choices.Touch);
+        changed |= Toggle("Hold hands", ref choices.Hands);
+        changed |= Toggle("Carry", ref choices.Carry);
         changed |= Toggle("Thrown items", ref choices.Throws);
         ImGui.Separator();
         changed |= PairEmoteOverride(ref choices.PairEmotes, width);
@@ -109,7 +117,7 @@ internal sealed class PairSettingsMenu(Settings config, PairList pairList, PairS
         bool Toggle(string name, ref bool enabled) {
             var clicked = Row(name, Look.PermissionIcon(name), (enabled ? "Disable " : "Enable ") + name, enabled);
             if(clicked) enabled = !enabled;
-            if(name == "Touch") Look.TouchTip(); else Look.ThrowsTip();
+            Look.PermissionTip(name);
             return clicked;
         }
 

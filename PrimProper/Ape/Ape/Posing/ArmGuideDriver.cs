@@ -15,6 +15,14 @@ public sealed class ArmGuideDriver(ArmGuide guide)
     private readonly float[] candidate = new float[ArmGuide.Joints];
     private ArmGuideGoal aimed, last;
     private bool guided, asked, lost, wanted;
+    // A grip that only sways with the breath: the elbow looked for a moment ago does. Hand and arm are still put on the live one.
+    private const float Sways = .15f, Slowly = .5f;
+    private static int made;
+    private readonly float offset = made++ % 8 * .025f;        // (s. Not all of them in one frame)
+    private readonly float[] before = new float[ArmGuide.Joints];
+    private float keeps = .4f;                                 // (s. Longer and longer while it's the same one found again)
+    private float aimedFor;
+    private ArmGuideFit shown;
 
     /// <summary>The arm shown.</summary>
     public ReadOnlySpan<float> Now => arm.Now;
@@ -49,12 +57,23 @@ public sealed class ArmGuideDriver(ArmGuide guide)
         if (!goal.Valid || !float.IsFinite(seconds) || seconds < 0) return default;
         if (Settled && Same(aimed, goal)) return guide.Score(Now, goal);
         if (asked && search.Done) Take(goal);
-        var found = guide.Aim(goal, arm, candidate, default, easy: guided).Found;
-        if (found) (aimed, guided, lost) = (goal, true, asked);
+        aimedFor += seconds;
+        var kept = guided && !wanted && aimedFor < keeps + offset && Off(last, goal) < Slowly * seconds && Off(aimed, goal) < Sways;
+        if (!kept) candidate.CopyTo(before, 0);
+        var found = kept || guide.Aim(goal, arm, candidate, default, easy: guided).Found;
+        if (kept) { }
+        else if (found)
+        {
+            (aimed, guided, lost, aimedFor) = (goal, true, asked, 0);
+            var moved = 0f;
+            for (var i = 0; i < candidate.Length; i++) moved = MathF.Max(moved, MathF.Abs(candidate[i] - before[i]));
+            keeps = moved < .03f && Off(last, goal) < Slowly * seconds ? MathF.Min(keeps * 2, 1.6f) : .4f;
+        }
         else if (!guided) return default;
         // After a jump the last elbow may not reach. Wait for the next one before leaving the grip.
         arm.Advance(guide, goal, candidate, default, seconds, plan: true, wait: Off(aimed, goal) > 1);
-        var fit = guide.Score(Now, goal);
+        var fit = kept && shown.Found ? shown : guide.Score(Now, goal);
+        shown = fit;
         Settled = fit.Found && Same(aimed, goal) && arm.Settled;
         (last, wanted) = (goal, !found && !Settled);
         return fit;

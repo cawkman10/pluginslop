@@ -129,9 +129,11 @@ internal sealed class PropsFrame {
         props.Games.Before();                                    // (each cue where it's to be, before the arms go to it)
         foreach(var who in scene.Others()) if(Presence.Has((nint)who)) owners.Add((nint)who);   // (with nothing of their own: held out to them)
         Sight.Look(owners);
+        // (hands on each other, and nothing in any)
+        var bare = props.Count == 0 && !props.Games.Any() && faces.Heads.Off.Count == 0 && !effects.Any && !wrecks.Any;
         foreach(var who in owners) {
             if(!Presence.Has(who)) { props.Forget(who); continue; }
-            if(!Sight.Unseen(who)) try { faces.Heads.Tilt(who, faces.FaceOf(who), heads.Taken(who), heads.OnLens(who), lastDt); hands.RpTrack(who, true); } catch(Exception ex) { props.PutOff(who, ex); }
+            if(!Sight.Unseen(who)) try { faces.Heads.Tilt(who, faces.FaceOf(who), heads.Taken(who), heads.OnLens(who), lastDt); hands.RpTrack(who, true, bare); } catch(Exception ex) { props.PutOff(who, ex); }
         }
         hands.RpEditsStep();
         scene.Tick(clock.Elapsed.TotalSeconds);

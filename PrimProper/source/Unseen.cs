@@ -74,6 +74,9 @@ internal static class Unseen {
     /// <summary>Not on the screen, whether there's something in front of them or not.</summary>
     internal static bool OutOfView(nint actor) => viewSize.X < 1 || viewSize.Y < 1 || IsOff(actor);
 
+    /// <summary>Neither of these two on the screen, however far off. (Not asked whether they're behind a wall: who's carried can look over it.)</summary>
+    internal static bool BothOffScreen(nint a, nint b) => !Moment.GPosing && viewSize.X >= 1 && viewSize.Y >= 1 && IsOff(a) && IsOff(b);
+
     /// <summary>Not on the screen at all this frame - behind the camera, off to a side by more than their own size, or behind a wall:
     /// nothing of them to pose for. Never you, nor anyone right by you, nor in GPose (the camera's anywhere).</summary>
     internal static bool OffScreen(nint actor) {

@@ -31,6 +31,7 @@ internal sealed class BodyTouch {
     internal bool Hover;                                  // (on its way over where no hand goes: held off it, only while the button's down - never put down, kept or slapped there)
     internal (int Zone, Vector3 Spot)? Stood;             // (...where it last lay before that: what pairs are told)
     internal Vector3 Weighed, WeighedOut;                 // (where, at rest, every way for the hand to lie was last gone through)
+    internal bool Join { get; init; }                     // (in their hand: HeldHands.cs says where, and till when)
     internal BodyTouch? Before;                           // (a slap: what that hand held, to be taken again after)
 }
 
@@ -52,10 +53,16 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
     internal bool Any => on.Count > 0 || tugs.Any;
     /// <summary>They all just lie there, on people who hardly move: worked out some thirty times a second and carried on in between, like everything else
     /// (Between.cs). One on its way, a slap, a tail pulled about, somebody dancing: every frame.</summary>
-    internal bool Rests => rests && on.Count > 0;
+    internal bool Rests => rests && on.Count > 0 && stood.Rests;
+    /// <summary>...or are in each other's, and stay there, wherever the two go.</summary>
+    internal bool Steady => on.Count > 0 && (Rests || joined && stood.Steady);
+    private bool joined;
+    private readonly StandStill stood = new();           // (those hand in hand: both of them)
     private bool rests;
     /// <summary>It's all over with: turned off, elsewhere.</summary>
     internal Action? Cleared { private get; set; }
+    /// <summary>That arm has somebody in it, or round whoever carries them.</summary>
+    internal Func<nint, int, bool> Taken { get; set; } = static (_, _) => false;
     private long restsFrom;
     /// <summary>One on its way or coming off, a slap: worked out every frame.</summary>
     internal bool Lively { get { if(tugs.Lively) return true; foreach(var t in on.Values) if(t.Slap || t.Hand.Going) return true; return false; } }
@@ -64,12 +71,23 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
     internal bool Holds(nint who, int side) => on.TryGetValue((who, side), out var one) && !one.Hand.Going;
     internal void Owners(HashSet<nint> owners) { foreach(var key in on.Keys) owners.Add(key.Who); }
     internal void Forget(nint who, int side) => on.Remove((who, side));
+    /// <summary>That hand's on somebody, other than in their hand.</summary>
+    internal bool Busy(nint who, int side) => on.TryGetValue((who, side), out var one) && !one.Join && !one.Hand.Going;
+    internal bool InHand(nint who, int side) => on.TryGetValue((who, side), out var one) && one.Join && !one.Hand.Going;
+    internal void Join(nint who, int side, nint whom, int zone, LeanHand hand) {
+        props.SceneNow();                                 // (the arms are posed with the props)
+        on[(who, side)] = new BodyTouch { Who = who, On = whom, WhoIs = Presence.Number(who), OnIs = Presence.Number(whom), Side = side, Zone = zone, Hand = hand, Join = true };
+        (rests, restsFrom) = (false, Environment.TickCount64 + 250);
+    }
+    /// <summary>The hands in each other's: where they meet, and what's said of them.</summary>
+    internal Action? Joins { private get; set; }
+    internal Func<StringBuilder, int, int>? JoinsSaid { private get; set; }
     internal void Clear() { on.Clear(); tugs.Clear(); heard.Clear(); rests = false; Cleared?.Invoke(); }
 
-    internal void LetGo(int side) { if(me == 0 || !on.TryGetValue((me, side), out var one)) return; if(one.Slap) one.Before = null; else one.Hand.LetGo(); }
+    internal void LetGo(int side) { if(me == 0 || !on.TryGetValue((me, side), out var one) || one.Join) return; if(one.Slap) one.Before = null; else one.Hand.LetGo(); }
     /// <summary>All of yours, your copy's in GPose and your own, back there, as well: nothing that a slap was to give back either.</summary>
     internal void LetGo() {
-        foreach(var one in on.Values) if(!one.Hand.Theirs) { if(one.Slap) one.Before = null; else one.Hand.LetGo(); }
+        foreach(var one in on.Values) if(!one.Hand.Theirs && !one.Join) { if(one.Slap) one.Before = null; else one.Hand.LetGo(); }
     }
 
     /// <summary>Their Touch is off for you.</summary>
@@ -207,6 +225,7 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
         using var lent = Spare.List(on, out var now);
         foreach(var (key, t) in now) {
             if(!t.Here) { on.Remove(key); continue; }
+            if(t.Join) { if(t.Hand.Going && (t.Hand.FadeOut(dt) || propHands.RpArmOf(t.Who, t.Side) is null or { Weight: <= 0 })) on.Remove(key); continue; }
             if(t.Slap) {
                 // (their Touch turned off as it was on its way)
                 var off = t.Hand.Slap is { Hit: false } && !Allowed(t);
@@ -221,7 +240,7 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
             if(t.Hand.Going) { if(t.Hand.FadeOut(dt) || arm is null or { Weight: <= 0 }) on.Remove(key); continue; }
             if(t.Hand.Theirs && pairs.For(t.Who) == null) { t.Hand.LetGo(); continue; }   // (no pair of yours any more)
             // (their Touch turned off meanwhile; walked off, turned away)
-            if(!Allowed(t)) { t.Hand.LetGo(); continue; }
+            if(!Allowed(t) || Taken(t.Who, t.Side)) { t.Hand.LetGo(); continue; }
             if(!t.Hand.Theirs && arm is { } its && LeanPoses.LeanArm(t.Who, t.Side, its) is { } b) {
                 var far = Vector3.Distance(poses.LeanWristOf(t.Who, t.Hand, its, b), b.Shoulder) - its.Length * b.Scale;
                 t.Hand.OutOfReach(far > .12f || Vector3.Transform(t.Hand.At - b.Shoulder, Quaternion.Inverse(b.Frame)).Z < -.40f * its.Length * b.Scale, dt);
@@ -234,8 +253,10 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
 
     /// <summary>A pair's hand, as they last said.</summary>
     private void Theirs(RemotePlayer remote, int side) {
-        var said = remote.Grabs.Touch[side];
+        var said = Taken(remote.Owner, side) ? null : remote.Grabs.Touch[side];
         var has = on.GetValueOrDefault((remote.Owner, side));
+        if(has is { Join: true, Hand.Going: false } && said == null) return;
+        if(has is { Join: true }) has = null;
         // (first of all, whatever they say now: one that may not be there any more)
         if(has is { Hand.Going: false } && has.On != 0 && !May(remote, has.On)) {
             if(!has.Slap) has.Hand.LetGo(); else CallOff(has);
@@ -308,9 +329,10 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
         foreach(var t in on.Values) if(t is { IsTail: true, Slap: false, Hand.Going: false, Here: true }) tugs.Hold(t.On, t.T, t.Pulled);
         tugs.Apply();
         if(on.Count == 0) return;
+        Joins?.Invoke();
         looked.Clear();
         foreach(var t in on.Values) {
-            if(t.Hand.Going || !t.Here) continue;
+            if(t.Join || t.Hand.Going || !t.Here) continue;
             if(looked.Add(t.On)) skinNow.Forget(t.On);
             if(!BoneWorld(t.On, t.Bone, out var at, out var turn)) continue;
             if(!t.IsTail && !t.Hover && !PointNow(t.On, t.Cloud!, t.Vertex, out at, out _)) continue;
@@ -322,15 +344,21 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
     private const float Slow = .20f;                      // (m/s: what's carried on in between is off by a hair at that)
     private void Calm() {
         var (still, dt) = (!tugs.Lively, MathF.Max(lastDt, .001f));
+        joined = !tugs.Any;
+        stood.Begin();
         foreach(var t in on.Values) {
+            if(t.Join) stood.Add(t.Who); else joined = false;
             // (where it lies against them, and their shoulder against themselves)
             var has = Root(t.Who, out var rootAt, out var rootTurn, out _) && propHands.RpArmOf(t.Who, t.Side) is { Weight: >= 1 };
             var spot = has ? Vector3.Transform(t.Hand.At - rootAt, Quaternion.Inverse(rootTurn)) : default;
             var shoulder = propHands.RpArmOf(t.Who, t.Side)?.Shoulder ?? default;
+            var there = has && t.Hand.Shown && !t.Hand.Going && Vector3.DistanceSquared(t.Hand.ShownAt, t.Hand.At) < .01f * .01f;
+            if(t.Join && !there) stood.Stirs();
             still &= has && !t.Slap && !t.Hand.Going && t.Hand.Shown && Vector3.DistanceSquared(t.Hand.ShownAt, t.Hand.At) < .002f * .002f &&
                 Vector3.Distance(spot, t.LaySpot) < Slow * dt && Vector3.Distance(shoulder, t.LayShoulder) < Slow * dt;
             (t.LaySpot, t.LayShoulder) = (spot, shoulder);
         }
+        stood.End();
         var now = Environment.TickCount64;
         if(!still) restsFrom = now + 250;
         rests = still && now >= restsFrom;
@@ -373,7 +401,7 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
         var many = 0;
         if(me != 0 && !Client.IsGPosing)
             for(var side = 0; side < 2; side++) {
-                if(!on.TryGetValue((me, side), out var t) || !t.Here || !Allowed(t) || t.Hand.Going || t.Hand.Slap is { Hit: true }) continue;
+                if(!on.TryGetValue((me, side), out var t) || t.Join || !t.Here || !Allowed(t) || t.Hand.Going || t.Hand.Slap is { Hit: true }) continue;
                 var to = t.On == me ? "self" : pairs.IdentOf(t.On);
                 if(to.Length == 0) continue;
                 // (in the original's own words, which have none for this: where it last lay, if it lay anywhere. Never that it's on those parts)
@@ -395,6 +423,7 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
                 }
                 text.Append(",\"w\":0}");
             }
+        if(me != 0 && !Client.IsGPosing) JoinsSaid?.Invoke(text, many);
         text.Append(']');
     }
 
@@ -409,6 +438,7 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
     }
 
     internal static void Receive(RemotePlayer remote, JsonElement d) {
+        HeldHands.Hear(remote, d);
         var said = new TouchSaid?[2];
         if(d.Says("h", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach(var h in list.EnumerateArray()) {
@@ -421,7 +451,7 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
                 said[side] = new TouchSaid(side, Str(h, "to"), zone, Spot("c"), Int(h, "sl", 0), along, Spot("hd"), h.TryGetProperty("sq", out var sq) && sq.NumSingle(out var hard) && hard > 0);
             }
         for(var side = 0; side < 2; side++) {
-            // (a hand on a hand: the original's hand holding, which isn't in here - and what's never shown on anybody)
+            // (a hand on a hand: that's holding hands, HeldHands.cs - and what's never shown on anybody)
             if(said[side] is { } one && (ZoneDef.All[one.Zone].Kind == ZoneKind.Hand || TouchSpots.NeverZone(ZoneDef.All[one.Zone].Kind) || one.Chokes || one.To.Length == 0)) said[side] = null;
             if(said[side] != remote.Grabs.Touch[side]) remote.Grabs.Touch[side] = said[side];
         }

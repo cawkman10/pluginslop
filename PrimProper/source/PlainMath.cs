@@ -7,6 +7,7 @@ namespace GrabbySlappy;
 // The maths everybody calls: numbers, directions and turns, nothing of the game's in it. Used by name alone (Globals.cs).
 // What it gives is held by tests/PlainMath.
 internal static class PlainMath {
+    internal static Vector3 Horizontal(Vector3 v) => new(v.X, 0, v.Z);
     internal static Quaternion Degrees(Vector3 axis, float degrees) => Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180);
 
     internal static Vector3 SafeNormal(Vector3 v, Vector3 fallback) =>

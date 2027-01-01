@@ -73,6 +73,7 @@ internal sealed partial class Consents {
     internal void ConsentsForget() {
         consentLine.Clear();
         fightDenied.Clear();
+        ForgetTogether();
         EndFightAsk();
     }
 
@@ -118,10 +119,12 @@ internal sealed partial class Consents {
         c.DefThrows = c.DefThrows;
         foreach(var p in c.SyncPairs) p.Throws = p.Throws;
         foreach(var p in c.AutoPairPrefs) {
-            if(p.Own < 0) p.Own = (p.Throws != c.DefThrows ? OwnThrows : 0) | (p.TouchOk != c.DefTouchOk ? OwnTouch : 0);
+            if(p.Own < 0) p.Own = (p.HandsOk != c.DefHandsOk ? OwnHands : 0) | (p.CarryOk != c.DefCarryOk ? OwnCarry : 0) | (p.Throws != c.DefThrows ? OwnThrows : 0) | (p.TouchOk != c.DefTouchOk ? OwnTouch : 0);
             if((p.Own & OwnTouch) != 0 && p.ThrowOk == null) p.Own |= OwnThrows;
             p.Throws = (p.Own & OwnThrows) == 0 ? c.DefThrows : p.Throws;
             if((p.Own & OwnTouch) == 0) p.TouchOk = c.DefTouchOk;
+            if((p.Own & OwnHands) == 0) p.HandsOk = c.DefHandsOk;
+            if((p.Own & OwnCarry) == 0) p.CarryOk = c.DefCarryOk;
         }
     }
 
@@ -135,7 +138,7 @@ internal sealed partial class Consents {
     internal void TakeAutoChoices(SyncPair pair) {
         if(pairList.AutoPrefFor(KnownIdentOf(pair.Uid)) is not { } pref) return;
         var had = pairList.AutoPrefAs(pref, pair.Uid);
-        (pair.Throws, pair.TouchOk, pair.PairEmotes) = (had.Throws, had.TouchOk, had.PairEmotes);
+        (pair.Throws, pair.TouchOk, pair.PairEmotes, pair.HandsOk, pair.CarryOk) = (had.Throws, had.TouchOk, had.PairEmotes, had.HandsOk, had.CarryOk);
     }
 
     /// <summary>(Taken off the list) with another sync plugin still syncing them they're an auto pair from here on, who gets what everyone gets: what
@@ -145,15 +148,19 @@ internal sealed partial class Consents {
         if(pairList.AutoPrefFor(KnownIdentOf(pair.Uid)) is { } before) {
             before.Throws &= pair.Throws;
             before.TouchOk &= pair.TouchOk;
+            before.HandsOk &= pair.HandsOk;
+            before.CarryOk &= pair.CarryOk;
             if(before.PairEmotes == Settings.EmotePolicy.Allow) before.PairEmotes = pair.PairEmotes;
         }
-        bool noThrows = !pair.Throws && c.DefThrows, noTouch = !pair.TouchOk && c.DefTouchOk;
-        if(!noThrows && !noTouch && !pair.Paused && pair.PairEmotes != Settings.EmotePolicy.Deny) return;
+        bool noThrows = !pair.Throws && c.DefThrows, noTouch = !pair.TouchOk && c.DefTouchOk, noHands = !pair.HandsOk && c.DefHandsOk, noCarry = !pair.CarryOk && c.DefCarryOk;
+        if(!noThrows && !noTouch && !noHands && !noCarry && !pair.Paused && pair.PairEmotes != Settings.EmotePolicy.Deny) return;
         if(KnownIdentOf(pair.Uid) is not { Length: > 0 } ident) return;
         var pref = pairList.AutoPrefMake(ident, pairs.ByIdent.TryGetValue(ident, out var who) && who != 0 ? pairs.NameOf(who) : pair.Note);
         pref.Paused |= pair.Paused;
         if(noThrows) { pref.Own |= OwnThrows; pref.Throws = false; }
         if(noTouch) { pref.Own |= OwnTouch; pref.TouchOk = false; }
+        if(noHands) { pref.Own |= OwnHands; pref.HandsOk = false; }
+        if(noCarry) { pref.Own |= OwnCarry; pref.CarryOk = false; }
         if(pair.PairEmotes == Settings.EmotePolicy.Deny) pref.PairEmotes = pair.PairEmotes;
     }
 }

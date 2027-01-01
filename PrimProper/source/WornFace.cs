@@ -26,7 +26,7 @@ internal sealed class WornFace(Settings mine, Action save) {
         return new() {
             Name = name, Face = c.IdleFace, Mouth = c.IdleFaceMouth, Combine = c.IdleFaceCombine, Linked = c.IdleFaceLinked,
             Strength = c.IdleFaceStrength, MouthStrength = c.IdleMouthStrength, CheekStrength = c.IdleCheekStrength,
-            Tongue = c.IdleFaceTongue, TongueLift = c.IdleFaceTongueLift, TongueSide = c.IdleFaceTongueSide,
+            Tongue = c.IdleFaceTongue, Drool = c.IdleFaceDrool, TongueLift = c.IdleFaceTongueLift, TongueSide = c.IdleFaceTongueSide,
         };
     }
 
@@ -41,6 +41,7 @@ internal sealed class WornFace(Settings mine, Action save) {
         c.IdleMouthStrength = MouthStrength(fav.MouthStrength);
         c.IdleCheekStrength = MouthStrength(fav.CheekStrength);
         c.IdleFaceTongue = fav.Tongue;
+        c.IdleFaceDrool = fav.Drool && !fav.Tongue;
         c.IdleFaceTongueLift = TongueTurn(fav.TongueLift);
         c.IdleFaceTongueSide = TongueTurn(fav.TongueSide);
     }
@@ -58,7 +59,7 @@ internal sealed class WornFace(Settings mine, Action save) {
         return fav.Face == c.IdleFace && fav.Combine == c.IdleFaceCombine && (!fav.Combine || fav.Mouth == c.IdleFaceMouth) &&
             fav.Linked == c.IdleFaceLinked && MathF.Abs(fav.Strength - c.IdleFaceStrength) < .005f &&
             (fav.Linked || (MathF.Abs(fav.MouthStrength - c.IdleMouthStrength) < .005f && MathF.Abs(fav.CheekStrength - c.IdleCheekStrength) < .005f)) &&
-            fav.Tongue == c.IdleFaceTongue && MathF.Abs(fav.TongueLift - c.IdleFaceTongueLift) < .05f &&
+            fav.Tongue == c.IdleFaceTongue && (fav.Drool && !fav.Tongue) == c.IdleFaceDrool && MathF.Abs(fav.TongueLift - c.IdleFaceTongueLift) < .05f &&
             MathF.Abs(fav.TongueSide - c.IdleFaceTongueSide) < .05f;
     }
 
@@ -73,6 +74,7 @@ internal sealed class WornFace(Settings mine, Action save) {
         c.IdleMouthStrength = MouthStrength(was.MouthStrength);
         c.IdleCheekStrength = MouthStrength(was.CheekStrength);
         c.IdleFaceTongue = was.Tongue;
+        c.IdleFaceDrool = was.Drool;
         c.IdleFaceTongueLift = was.TongueLift;
         c.IdleFaceTongueSide = was.TongueSide;
         c.IdleFace = c.IdleFaceMouth = 0;
@@ -98,7 +100,7 @@ internal sealed class WornFace(Settings mine, Action save) {
         var tongueWas = TongueStyleOn(mine);
         mine.IdleFace = id;
         var tongueNow = TongueStyleOn(mine);
-        if(tongueNow && !tongueWas) mine.IdleFaceTongue = true;
+        if(tongueNow && !tongueWas) (mine.IdleFaceTongue, mine.IdleFaceDrool) = (true, false);
         else if(tongueWas && !tongueNow) mine.IdleFaceTongue = false;
     }
 
@@ -117,7 +119,7 @@ internal sealed class WornFace(Settings mine, Action save) {
         else {
             if(mine.IdleFace == was.Face && mine.IdleFaceMouth == was.Mouth && mine.IdleFaceCombine == was.Combine) return;
             mine.IdleFace = was.Face; mine.IdleFaceMouth = was.Mouth;
-            mine.IdleFaceCombine = was.Combine; mine.IdleFaceTongue = was.Tongue;
+            mine.IdleFaceCombine = was.Combine; mine.IdleFaceTongue = was.Tongue; mine.IdleFaceDrool = was.Drool;
         }
         favoriteOnPhone = false;
         before = kept.Before;
@@ -125,13 +127,13 @@ internal sealed class WornFace(Settings mine, Action save) {
         save();
     }
 
-    /// <summary>None, your saved faces, then every expression in the Face window's order. Everyday: those only (for a Lalafell).</summary>
-    internal List<FacePick> Picks(bool everyday = false) {
+    /// <summary>None, your saved faces, then every expression in the Face window's order. Plain: of the saved ones only those (for a Lalafell).</summary>
+    internal List<FacePick> Picks(bool plain = false) {
         var picks = new List<FacePick> { new(0) };
-        foreach(var fav in mine.IdleFaceFavorites ?? new()) if(!everyday || EverydayOnly(fav)) picks.Add(new(0, fav));
+        foreach(var fav in mine.IdleFaceFavorites ?? new()) if(!plain || PlainFace(fav)) picks.Add(new(0, fav));
         for(var group = 2; group >= 0; group--)
             foreach(var id in IdleLooks.Value.Keys)
-                if(group == FaceGroup(id) && (!everyday || group == 1)) picks.Add(new(id));
+                if(group == FaceGroup(id)) picks.Add(new(id));
         return picks;
     }
 

@@ -92,6 +92,7 @@ public sealed partial class Plugin : IDisposable {
     private readonly KissBones kissBones;
     internal readonly Kissing kissing;
     private readonly KissFrame kissFrame;
+    private readonly Drool drool;
     private readonly PropPack propPack;
     private readonly Props props;
     private readonly PropHands propHands;
@@ -129,7 +130,11 @@ public sealed partial class Plugin : IDisposable {
     private readonly LedAnimation ledAnimation;
     private readonly Leading leading;
     private readonly Walker walker;
-    private readonly SeatWalk seatWalk;
+    private readonly Following following;
+    private readonly HeldHands heldHands;
+    private readonly CarryPoser carryPoser;
+    private readonly Carrying carrying;
+    private readonly CarryWindow carryWindow;
     private readonly WeaponFollow weaponFollow;
     private readonly PropFaces propFaces;
     private readonly HeldFaces heldFaces;
@@ -327,8 +332,7 @@ public sealed partial class Plugin : IDisposable {
         signEdits = new SignEdits(mainConfig, holds, phoneCrowd, mouseOwner, pairs, Save);
         phoneFaces = new PhoneFaces(mainConfig, wornFace, heldFaces, signSelection, signEdits, Save);
         crowdList = new CrowdList(mainConfig, phoneCrowd, wornFace, lists, signSelection, signEdits, Save);
-        leading = new Leading();
-        walker = new Walker(mainConfig, Save, new(() => config, static () => false, leading.ClaimLead));
+        walker = new Walker(mainConfig, Save, new(() => config, static () => false, () => leading!.ClaimLead()));
         var propKeys = new PropKeys();
         props = new Props(propPack, mainConfig, new(() => SelfActor()?.Address ?? 0, () => propHands!, RpSceneMade, propKeys.Host, said => propDoings!.Say(said)));
         PropThroats.Others throats;   // (what a swallow asks, and how the neck is written: as the mouth is)
@@ -453,6 +457,15 @@ public sealed partial class Plugin : IDisposable {
         touches = new PeopleHands(mainConfig, pairs, consents, props, propPack, propHands, leanPoses, new LeanPlans(leans, leanPoses, null, propHands, grips), skinNow, leans, tugs, staggers, soundPlayer);
         holds.OnSomebody = touches.Holds;
         touches.Cleared = () => { touchPicker!.Drop(); handModes.Forget(); };
+        // (a pair carried, hand in hand with one, and walking together either way)
+        carryPoser = new CarryPoser(scene, new(phonePoser.CarryPhoneSide, phonePoser.Placed, phonePoser.PlacePhone), () => handPoser, Fight.FightRestBones);
+        carrying = new Carrying(mainConfig, scene, pairs, pairRoster, carryPoser, consents);
+        windows.AddWindow(carrying.Shows(carryWindow = new CarryWindow(carrying)));
+        heldHands = new HeldHands(mainConfig, pairs, consents, touches, leans, propDoings.FreeHand, who => scene.CarryMoved(who));
+        (touches.Joins, touches.JoinsSaid) = (heldHands.Place, heldHands.Said);
+        touches.Taken = (who, side) => scene.Carries.Takes(who, side);
+        consents.HandsNotNow = () => scene.Carries.Count > 0 && SelfActor() is { } me && scene.CarryMoved(me.Address);
+        leading = new Leading(mainConfig, pairs, heldHands, carrying);
         touchPicker = new TouchPicker(mainConfig, touches, propDoings, handModes, skinNow, who => pairRoster.IsPair(who) || devKey.StrangersTest || localOne(who), () => UiScale);
         leanAgain = new LeanAgain(leans, props, holds, propHands, propDoings, standing, phone);
         tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, soundPlayer, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phone.IsOut && phone.Mode != 2, () => GameGui.GameUiHidden && InCutscene), Ghosts.GhostHostReady, () => RpClock);
@@ -491,9 +504,9 @@ public sealed partial class Plugin : IDisposable {
         // ---- the windows, and the commands behind them
         var bindings = new KeyBindings(mainConfig, keys, Save);
         // (each window samples the same buttons at its own pace)
-        MainTiles MakeTiles() => new(mainConfig, fight, phone, phoneSnap, dangleWindow!, faceWindow!, signSelection, signsWindow!, props, rpWindow, characterStatus!, games!);
+        MainTiles MakeTiles() => new(mainConfig, fight, phone, phoneSnap, dangleWindow!, faceWindow!, signSelection, signsWindow!, props, rpWindow, characterStatus!, games!, carrying, heldHands);
         // (registered first, before the windows its buttons open)
-        var mainPanel = new Lazy<MainPanel>(() => new(mainConfig, bindings, MakeTiles(), new RightNow(mainConfig, handModes, fight, propDoings, phone), interactionStop!, Ghosts, introWindow!, optionsWindow!,
+        var mainPanel = new Lazy<MainPanel>(() => new(mainConfig, bindings, MakeTiles(), new RightNow(mainConfig, handModes, fight, propDoings, phone, carrying, heldHands), interactionStop!, Ghosts, introWindow!, optionsWindow!,
             quickBarWindow!, quickBar!, pairListView!, syncToolbar!, pairs.All, onlineCount!, serverLink!, Save));
         windows.AddWindow(settingsWindow = new SettingsWindow(mainPanel, () => frames.Lists?.Resting, () => renderOrder.Problem));
         var pairMenu = new PairSettingsMenu(mainConfig, pairList, pairSounds, consents, (ref Settings.EmotePolicy policy, float width) => optionsWindow!.EmoteSwitch(ref policy, width, true));
@@ -507,6 +520,8 @@ public sealed partial class Plugin : IDisposable {
         // (who lets go when everything's let go of, in this order: tests/StopAll/order.txt)
         letGo.Add("hands leaning on something", leans.LetGo);
         letGo.Add("hands on people", touches.LetGo);
+        letGo.Add("holding hands", heldHands.LetGo);
+        letGo.Add("carrying", carrying.LetGo);
         letGo.Add("a grab", grabbing.EndGrab);
         letGo.Add("elbows swung by hand", grabbing.FreeElbowsLetGo);   // (back to the animation's)
 
@@ -558,7 +573,8 @@ public sealed partial class Plugin : IDisposable {
             ballGame, pairs, pairRoster, pairSounds, serverLink, soundPlayer, sounds, phone, phoneCamera, phoneFlipCamera, walker, standing, leanView, tipsiness, crouching, kissBones, scene, fight, ledAnimation,
             overlay, Ghosts, quickBar, keys, ownObjects, devKey, new(holds, pairs)));
         games.Join();
-        seatWalk = new SeatWalk(walker, games.Walks, games.Faces);
+        following = new Following(mainConfig, walker, pairs, heldHands, carrying, leading, letGo, games.Walks, games.Faces);
+        (leading.Follows, leading.TakeOver) = (() => following.Owner, following.GiveUp);
         povHead.Also(games.InHead);
         idleWearers.AtTables(games.FaceFor);
         passedOut.Stands(stances.HeelsLiftModel, who => standing.SwayOf(who).Much > 0);
@@ -589,12 +605,13 @@ public sealed partial class Plugin : IDisposable {
         placeByGrab = new PlaceByGrab(props, placedProps, propDoings, propGhost, propFaces, grabbing, leanView, leanPicker, surfaceLook, overlay);
         armsAhead = new ArmsAhead(pairs, arms);
         crouchFrame = new CrouchFrame(mainConfig, keys, crouching, stances, standing, actorSettings, ownActors, holds, pairs, phoneMouse, phonePoser, gposeSession);
+        drool = new Drool(faces, propEffects);
         kissFrame = new KissFrame(kissBones, stances, crouchFrame, phonePoser, perf);
         standInsFrame = new StandInsFrame(standIns, propModels, companions);
         frameStart = new FrameStart(mainConfig, mouseOwner, perf, keys, phone, settingsWindow, optionsWindow, introWindow, new HiddenLooks(mainConfig, overlay, pairs));
 
         slashCommands = new SlashCommands(new(settingsWindow, optionsWindow, introWindow, dangleWindow, faceWindow, signsWindow, rpWindow, games.Window, quickBarWindow),
-            namedCommands, switchCommands, interactionStop, characterStatus, quickBar, phone, phoneSnap, signs, fight, tumbling, throwing, tipsiness, games);
+            namedCommands, switchCommands, interactionStop, characterStatus, quickBar, phone, phoneSnap, signs, fight, tumbling, throwing, tipsiness, games, carrying, heldHands);
         endings = new Endings(Stops);
 
         // ---- told by the game, Dalamud and each other from here on

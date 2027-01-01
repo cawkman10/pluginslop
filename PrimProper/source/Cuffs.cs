@@ -53,7 +53,6 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
     internal void PutOn(RpItem item, bool behind) {
         if(SelfActor() is not { } me || props.Scene is not { } scene) return; var key = PoolKey(item);
         if(Mine == key) { back = behind; return; }
-        if(DrawnLalafell(me.Address)) { rpSaid = "Not for you."; return; }
         if(item.From.Length > 0 || Mine.Length > 0) return;
         // (both hands: what else is in them is put away)
         for(var side = 0; side < 2; side++) if(props.Has(me.Address, side) is { } other && other != item) { rpSaid = "Empty your hands first."; return; }
@@ -74,7 +73,7 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
         foreach(var pair in pairs.All) if(pair.Owner != 0 && pair.Games.Around.Cuffs is { } said) Is(pair.Owner, said);
         List<nint>? gone = null; foreach(var who in on.Keys) if(!there.Contains(who)) (gone ??= new()).Add(who); if(gone != null) foreach(var who in gone) on.Remove(who);
         if(Mine.Length > 0 && Find(Mine) is { } mine && Vector3.Distance(mine.P.PutAt, me.Position) > 11) props.Scene?.Put(mine.P.Id, me.Position, 0);
-        void Is(nint who, in Worn how) { if(!ObjectAlive(who) || DrawnLalafell(who) || Find(how.Key) is not { P.Placed: true } item) return; there.Add(who); on[who] = (how, item.P.Id, on.TryGetValue(who, out var had) ? had.Since : now, had.From); }
+        void Is(nint who, in Worn how) { if(!ObjectAlive(who) || Find(how.Key) is not { P.Placed: true } item) return; there.Add(who); on[who] = (how, item.P.Id, on.TryGetValue(who, out var had) ? had.Since : now, had.From); }
     }
 
     // ---- the arms

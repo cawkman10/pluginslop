@@ -69,7 +69,7 @@ internal sealed class TouchPicker(Settings config, PeopleHands touches, PropDoin
     }
 
     // (one that's on somebody already is taken from there; one on a table comes off it)
-    private bool Free(nint me, int side) => touches.Holds(me, side) || propDoings.FreeHand(me, side);
+    private bool Free(nint me, int side) => !touches.InHand(me, side) && !touches.Taken(me, side) && (touches.Holds(me, side) || propDoings.FreeHand(me, side));
 
     private void Held(nint me, int side, Press press, Vector2 mouse, double now, Grabbing grabbing) {
         var down = grabbing.HandDown(side);

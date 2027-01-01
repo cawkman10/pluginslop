@@ -6,14 +6,14 @@ using System.Text.Json;
 
 namespace GrabbySlappy;
 
-/// <summary>Pairs may have the full plugin, and nothing of its hugs, hand holding, carrying, leashes, kisses or 18+ side is in this one. They're told no in the
+/// <summary>Pairs may have the full plugin, and nothing of its hugs, leashes, kisses or 18+ side is in this one. They're told no in the
 /// full plugin's own words, so that nobody's left waiting for an answer: fluids are off for everyone, always, whoever asks for something else gets a
 /// no for as long as they ask and a moment longer - and so does, for any touch, a hand on the bust or the pelvis.</summary>
 internal sealed class Refusals(Pairs pairs, PairRoster roster) {
     private const int Longer = 15000;   // (ms: past this a no is taken back, as the full plugin does it)
     private const int Most = 8;         // (no more names than this are read)
     // (the word a no goes in, and whether it has their code in it or their character's hash)
-    private static readonly (string Word, bool Code)[] Words = [("hn", true), ("ln", true), ("cyn", false), ("kyn", false), ("udn", false), ("dpn", false), ("rtn", false)];
+    private static readonly (string Word, bool Code)[] Words = [("ln", true), ("kyn", false), ("udn", false), ("dpn", false), ("rtn", false)];
     private readonly Dictionary<(string Word, string Uid), long> until = new();
 
     internal void State(StringBuilder text) {
@@ -35,7 +35,6 @@ internal sealed class Refusals(Pairs pairs, PairRoster roster) {
     internal void Receive(RemotePlayer remote, JsonElement d, PeopleHands touches) {
         var mine = Presence.MyIdent();
         if(mine.Length == 0) return;
-        Asks("hn", Any(d, "hq", roster.Uid) || HandHeld(d, mine));
         // (a hand of theirs where none goes here: told no for as long as it's there, and a moment longer, for them to hear it. Anywhere else's fine again then)
         if(touches.Oversteps(d, mine)) overstepped[remote.Uid] = long.MaxValue;
         else if(overstepped.TryGetValue(remote.Uid, out var till)) {
@@ -43,7 +42,6 @@ internal sealed class Refusals(Pairs pairs, PairRoster roster) {
             else if(till < Environment.TickCount64) overstepped.Remove(remote.Uid);
         }
         Asks("ln", To(d, "ll", mine));
-        Asks("cyn", First(d, "cys", mine));
         Asks("kyn", At(d, "ks", 0, mine));
         Asks("udn", At(d, "ud", 1, mine));
         Asks("dpn", At(d, "dp", 0, mine) || First(d, "dpm", mine));
@@ -61,9 +59,6 @@ internal sealed class Refusals(Pairs pairs, PairRoster roster) {
     private readonly Dictionary<string, long> overstepped = new();
     private const int After = 1200;
 
-    /// <summary>A hand holding yours.</summary>
-    private static bool HandHeld(JsonElement d, string mine) => List(d, "h") is { } list && list.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.Object && e.Says("to", out var to) && Is(to, mine) &&
-        Int(e, "z", -1) is var zone && (uint)zone < (uint)ZoneDef.All.Length && ZoneDef.All[zone].Kind == ZoneKind.Hand);
 
     internal void Forget(string uid) { overstepped.Remove(uid); foreach(var (word, _) in Words) until.Remove((word, uid)); }
     internal void Clear() { until.Clear(); overstepped.Clear(); }

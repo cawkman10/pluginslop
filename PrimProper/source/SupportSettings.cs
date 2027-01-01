@@ -21,7 +21,7 @@ internal static class SupportSettings {
         KeybindHuds KeybindNoWeapon OverrideGameKeybinds LeftHandKey RightHandKey PropKey DangleStyle LipsOffsetSet PermaDangle DangleParts DangleNoLeft
         DangleNoRight DangleNpcs CrouchKey LeashGripCurl LeashThumbCurl LeashVanillaTest PreserveEmotion PreserveSign IdleFace
         IdleFaceStrength IdleFaceLinked IdleMouthStrength IdleFaceTongueSide IdleCheekStrength IdleFaceInEmotes IdleFaceCombine IdleFaceMouth
-        IdleFaceTongue IdleFaceTongueLift RoomEcho SfxAll SfxReverb SfxRoom SfxDamp SfxWidth SfxPreDelayMs SfxFarReverb SfxMuffle
+        IdleFaceTongue IdleFaceDrool IdleFaceTongueLift RoomEcho SfxAll SfxReverb SfxRoom SfxDamp SfxWidth SfxPreDelayMs SfxFarReverb SfxMuffle
         SfxFarCutoff SfxPan HideSettingsOverview LastWindowZoom PairListRows PhoneStick PhoneStickLength PhoneCamHeight PhoneSitDown
         PhoneShake PhoneLight PhoneLightBrightness PhoneLightRange PhoneLightOut StatsOn PhoneGrid PhoneTextAt PhoneTextTall PhoneCrowdWithin
         PhoneCrowdNpc PhoneCrowdPc PhoneRightHand PhoneAimKey PhoneFovStart PhoneFovLeast PhoneFovMost PhoneSize PhoneGuideSquare PhoneGuideWide

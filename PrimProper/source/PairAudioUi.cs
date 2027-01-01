@@ -91,6 +91,8 @@ internal sealed class PairAudioUi(Settings config, Consents consents, PairList p
         var emotes = p.PairEmotes ?? config.PairEmotes;
         Add("Pair Emotes", emotes == Settings.EmotePolicy.Allow, emotes == Settings.EmotePolicy.Deny);
         Add("Touch", p.Touch, true);
+        Add("Hold hands", p.Hands, false);
+        Add("Carry", p.Carry, false);
         Add("Thrown items", p.Throws, true);
         Section("Allowed", allowed, FontAwesomeIcon.Check, Look.Good);
         Section("Ask first", ask, FontAwesomeIcon.QuestionCircle, Look.Wait);

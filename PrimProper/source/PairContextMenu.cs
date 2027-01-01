@@ -97,7 +97,7 @@ internal sealed class PairPermissionsWindow(Settings config, PairRoster pairRost
     // Reserve space inside the checkbox so the icon, label and box share one hit area.
     private static void Option(string label, ref bool value) {
         Look.PermissionCheck(label, Look.PermissionIcon(label), ref value);
-        Look.ThrowsTip();
+        Look.PermissionTip(label);
     }
 
     private static float ActionWidth(string label) =>
@@ -144,6 +144,8 @@ internal sealed class PairPermissionsWindow(Settings config, PairRoster pairRost
         if(ImGui.IsItemHovered()) PluginTip.Show(null, "Only affects what you hear.", (muted ? "Unmute" : "Mute", "LMB"), ("Restore default", "RMB"));
         ImGui.Spacing();
         Option("Touch", ref draft.Touch);
+        Option("Hold hands", ref draft.Hands);
+        Option("Carry", ref draft.Carry);
         Option("Thrown items", ref draft.Throws);
         ImGui.Separator();
         menu.PairEmoteOverride(ref draft.PairEmotes, footerWidth);

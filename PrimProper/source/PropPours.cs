@@ -18,8 +18,14 @@ internal sealed class PropPours(PropsSeen seen, PropPicture picture, SmokeAir ai
         strips.Clear();
         runs.Clear();
         Strips.Clear();
+        Drips.Clear();
         picture.Overlay.Hide(OverlayLayer.Pour);
     }
+
+    /// <summary>What drips off somebody's lip (Drool.cs), drawn with the rest.</summary>
+    internal readonly List<Drool.Bit> Drips = new();
+    private static readonly Vector3 Spit = new(.90f, .95f, 1f);
+    private const float SpitCloud = .35f;   // (clear as water, it can't be seen on a chin)
 
     private sealed class Strip { public Vector3 Lip; public float Since, Stopped = -1, Drop, Wide, Owed, Size, Tint; public bool On, Floor; }
     private readonly Dictionary<long, Strip> strips = new();
@@ -95,8 +101,8 @@ internal sealed class PropPours(PropsSeen seen, PropPicture picture, SmokeAir ai
     }
 
     /// <summary>All of them as the card takes them: where they land, their pieces, their drops.</summary>
-    private void Draw() {
-        if(runs.Count == 0 || picture.ScreenRests()) { picture.Overlay.Hide(OverlayLayer.Pour); return; }
+    internal void Draw() {
+        if(runs.Count == 0 && Drips.Count == 0 || picture.ScreenRests()) { picture.Overlay.Hide(OverlayLayer.Pour); return; }
         var now = Environment.TickCount64;
         if(!picture.GhostHostReady(now, PictureFor.Effect)) return;
         var to = spare[turn = (turn + 1) % spare.Length];
@@ -115,6 +121,11 @@ internal sealed class PropPours(PropsSeen seen, PropPicture picture, SmokeAir ai
                 to[n++] = LiquidPiece.Stream(high.At - from, low.At - from, high.R, low.R, high.Age, low.Age, high.Born, run.Tint, run.Cloud);
             }
             foreach(var drop in stream.Drops) { if(n >= LiquidMost) break; to[n++] = LiquidPiece.Drop(drop.At - from, drop.R, run.Tint, run.Cloud); }
+        }
+        foreach(var bit in Drips) {
+            if(n >= LiquidMost) break;
+            var from = anchor ??= bit.Up;
+            to[n++] = bit.Up == bit.Low ? LiquidPiece.Drop(bit.Up - from, bit.UpR, Spit, SpitCloud) : LiquidPiece.Stream(bit.Up - from, bit.Low - from, bit.UpR, bit.LowR, 0, 0, 0, Spit, SpitCloud);
         }
         if(n == 0) picture.Overlay.Hide(OverlayLayer.Pour); else picture.Overlay.Show(OverlayLayer.Pour, new PourFrame(to, n, anchor!.Value, air.Time, now, OverlayView()));
     }

@@ -13,6 +13,8 @@ internal sealed class LetGoOfAll(Keys keys) {
 
     /// <summary>(Sent) how many times: at a new one pairs' hands on you let go, and their hold hands key, if it's on, goes off.</summary>
     internal int Count { get; private set; }
+    /// <summary>Just let go of everything: you walk with nobody for a moment, till their hands have let go too.</summary>
+    internal bool JustNow => DateTime.UtcNow < notWalkingUntil;
 
     internal void Add(string name, Action letGo) => owners.Add((name, letGo));
 

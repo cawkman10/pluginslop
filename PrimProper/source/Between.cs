@@ -14,10 +14,11 @@ namespace GrabbySlappy;
 /// enough, and by far the dearest of all we do. In between each bone of ours sits on its parent as it did, going on the way it was going, on
 /// whatever the game's animation does meanwhile - what's held goes with the hand. Nothing knows of the frames in between: to all that poses, there are
 /// none. Only while nothing needs every frame (<paramref name="may"/>).
-/// <paramref name="swings"/>: a tail, an ear left to swing.
+/// <paramref name="swings"/>: a tail, an ear left to swing. <paramref name="goes"/>: two who have each other, on their way somewhere: each worked out as
+/// often as the game poses them, or their hands come apart.
 /// The frame's own thread, inside the bone update.</summary>
-internal sealed unsafe class Between(Func<bool> may, Func<bool> swings, Func<nint, bool> looseNow, Action<string, Exception> failed) {
-    private const double Every = .030, Swinging = .023;           // (s between two times it's worked out - with something swinging by itself all the while)
+internal sealed unsafe class Between(Func<bool> may, Func<bool> swings, Func<bool> goes, Func<nint, bool> looseNow, Action<string, Exception> failed) {
+    private const double Every = .030, Swinging = .023, Going = .0155;           // (s between two times it's worked out - with something swinging by itself all the while)
     private const float TurnsMost = .97f, GoesMost = .15f;         // (further than that from one time to the next: it didn't go there, it was put there)
 
     private struct Held { public int Bone, Parent; public Vector3 At, AtBy, AtWent; public Quaternion Turn, TurnBy, TurnWent; public Vector4 Scale; }
@@ -36,6 +37,9 @@ internal sealed unsafe class Between(Func<bool> may, Func<bool> swings, Func<nin
     private readonly Dictionary<nint, Take> takes = new();
     private readonly Stack<Take> spare = new();
     private readonly List<nint> models = new(), gone = new();
+    /// <summary>Somebody carried: their hips, on a bone of whoever carries them.</summary>
+    private readonly record struct Hung(nint Who, int Bone, nint On, int OnBone, nint OnPose, nint OnSkeleton);
+    private readonly List<Hung> hung = new();                      // (who's carried by someone carried comes after them)
     private readonly Dictionary<nint, nint> goesWith = new();      // (a model, and who has it)
     private long solvedAt, solvedBefore, lastAt;
     private int solve;
@@ -56,7 +60,7 @@ internal sealed unsafe class Between(Func<bool> may, Func<bool> swings, Func<nin
         Solved = true;
         if(broken || Off || !kept || !may()) return false;
         // (the next one's nearer to when it's due than this one)
-        if(Seconds(solvedAt, now) + frame / 2 >= (swings() ? Swinging : Every)) return false;
+        if(Seconds(solvedAt, now) + frame / 2 >= (goes() ? Going : swings() ? Swinging : Every)) return false;
         Solved = false;
         return true;
     }
@@ -71,15 +75,33 @@ internal sealed unsafe class Between(Func<bool> may, Func<bool> swings, Func<nin
         solve++;
         models.Clear();
         goesWith.Clear();
+        hung.Clear();
+        Anew();
         taking = this;
     }
 
     /// <summary>A pose's about to be changed: how the game has it.</summary>
-    internal static void Touch(hkaPose* pose) { BoneGuard.Touch(pose); if(taking is { } on && OnBoneThread) on.Touched(pose); }
+    internal static void Touch(hkaPose* pose) {
+        // (bone after bone of the same one, a good thousand times a frame: seen to already)
+        if((nint)pose == seen || !OnBoneThread) return;
+        BoneGuard.Touch(pose);
+        taking?.Touched(pose);
+        seen = (nint)pose;
+    }
+    private static nint seen;
+    /// <summary>Another round: none of them's been seen in it.</summary>
+    internal static void Anew() => seen = 0;
     /// <summary>A model of ours, asked for by its pose.</summary>
     internal static void Model(nint model) { if(taking is { } on && OnBoneThread && !on.models.Contains(model)) on.models.Add(model); }
     /// <summary>That model's held, or worn: it goes where they go.</summary>
     internal static void GoesWith(nint model, nint who) { if(taking is { } on && OnBoneThread) on.goesWith[model] = who; }
+
+    /// <summary>(Both posed, or about to be) this bone of theirs goes where that one of the other's goes.</summary>
+    internal static void Hangs(nint who, int bone, nint on, int onBone) {
+        if(taking is not { } at || !OnBoneThread || bone < 0 || onBone < 0 || at.HangOf(who) != null || Pose(on, out _) is var pose && pose == null) return;
+        at.hung.Add(new(who, bone, on, onBone, (nint)pose, (nint)pose->Skeleton));
+    }
+    private Hung? HangOf(nint who) { foreach(var one in hung) if(one.Who == who) return one; return null; }
 
     private void Touched(hkaPose* pose) {
         ref var take = ref CollectionsMarshal.GetValueRefOrAddDefault(takes, (nint)pose, out _);
@@ -108,7 +130,7 @@ internal sealed unsafe class Between(Func<bool> may, Func<bool> swings, Func<nin
             foreach(var model in models) if(ModelPose(model, out var skeleton) is var pose && pose != null && takes.TryGetValue((nint)pose, out var take)) Stands(take, model, skeleton, next);
             var all = true;
             foreach(var take in takes.Values) {
-                if(take.Mine) Differs(take, next);
+                if(take.Mine) Differs(take, next, take is { Model: false, Partial: 0 } ? HangOf(take.Owner) : null);
                 else { (take.Many, take.Had) = (0, 0); all &= Untouched(take); }   // (whose it is isn't known: it can't be looked at again)
             }
             kept = all;
@@ -141,7 +163,7 @@ internal sealed unsafe class Between(Func<bool> may, Func<bool> swings, Func<nin
         return rig.HoldingLimbs ??= Array.FindAll(Array.ConvertAll(Limbs, name => rig.Names.GetValueOrDefault(name, -1)), bone => bone >= 0);
     }
 
-    private static void Differs(Take take, bool next) {
+    private static void Differs(Take take, bool next, Hung? hangs) {
         (take.Now, take.Was, take.Had, take.Many) = (take.Was, take.Now, take.Many, 0);
         var pose = (hkaPose*)take.Pose;
         var model = pose->ModelPose.Data;
@@ -154,7 +176,11 @@ internal sealed unsafe class Between(Func<bool> may, Func<bool> swings, Func<nin
                 ref var held = ref take.Now[take.Many++];
                 (held.Bone, held.Parent, held.Scale, held.AtBy, held.TurnBy, held.AtWent, held.TurnWent) = (i, parents[i], *(Vector4*)&model[i].Scale, default, default, default, default);
                 var (at, turn) = (*(Vector3*)&model[i].Translation, *(Quaternion*)&model[i].Rotation);
-                if(!take.Model && On(take, model, held.Parent, hang, out var onAt, out var onTurn)) {
+                if(hangs is { } by && by.Bone == i && Carrier(by, out var at_, out var turn_, out var scale_)) {
+                    held.Parent = Carried;
+                    var back = Quaternion.Conjugate(turn_);
+                    (at, turn) = (Vector3.Transform(at * scale_ - at_, back), back * turn);
+                } else if(!take.Model && On(take, model, held.Parent, hang, out var onAt, out var onTurn)) {
                     var back = Quaternion.Conjugate(onTurn);
                     (at, turn) = (Vector3.Transform(at - onAt, back), back * turn);
                 }
@@ -171,6 +197,20 @@ internal sealed unsafe class Between(Func<bool> may, Func<bool> swings, Func<nin
                 held.TurnBy = Goes(held.TurnWent.AsVector4(), (alike < 0 ? -was.TurnWent : was.TurnWent).AsVector4()).AsQuaternion();
             }
         }
+    }
+
+    private const int Carried = -9;
+    /// <summary>The bone they hang on, as it is beside their own feet: turned as they are, in the world's size.</summary>
+    private static bool Carrier(in Hung by, out Vector3 at, out Quaternion turn, out Vector3 scale) {
+        (at, turn, scale) = (default, Quaternion.Identity, Vector3.One);
+        if(!Root(by.Who, out var own, out var ownTurn, out scale) || !(scale.X > 0 && scale.Y > 0 && scale.Z > 0) || !Root(by.On, out var their, out var theirTurn, out var theirScale)) return false;
+        var pose = Pose(by.On, out _);
+        // (redrawn since: not on the bone that has its number now)
+        if(pose == null || (nint)pose != by.OnPose || (nint)pose->Skeleton != by.OnSkeleton || pose->ModelInSync == 0 || by.OnBone >= pose->ModelPose.Length) return false;
+        var bone = pose->ModelPose.Data + by.OnBone;
+        var back = Quaternion.Conjugate(ownTurn);
+        (at, turn) = (Vector3.Transform(their + Vector3.Transform(*(Vector3*)&bone->Translation * theirScale, theirTurn) - own, back), Quaternion.Normalize(back * theirTurn * *(Quaternion*)&bone->Rotation));
+        return float.IsFinite(at.X + at.Y + at.Z + turn.W);
     }
 
     private static Vector4 Goes(Vector4 now, Vector4 before) {
@@ -208,7 +248,8 @@ internal sealed unsafe class Between(Func<bool> may, Func<bool> swings, Func<nin
             var gap = Seconds(solvedBefore, solvedAt);
             var on = gap is > .001 and < .12 ? (float)Math.Clamp(Seconds(solvedAt, lastAt) / gap, 0, 1) : 0;
             // (the body first: what hangs on it goes by where that is)
-            foreach(var take in takes.Values) if(take is { Model: false, Partial: 0, Many: > 0 }) Put(take, on);
+            foreach(var take in takes.Values) if(take is { Model: false, Partial: 0, Many: > 0 } && (hung.Count == 0 || HangOf(take.Owner) == null)) Put(take, on);
+            foreach(var one in hung) foreach(var take in takes.Values) if(take is { Model: false, Partial: 0, Many: > 0 } && take.Owner == one.Who) Put(take, on, one);
             foreach(var take in takes.Values) if(take is { Model: false, Partial: > 0, Many: > 0 }) Put(take, on);
             foreach(var take in takes.Values) if(take is { Model: true, Many: > 0 }) PutModel(take, on);
         } catch(Exception ex) { Breaks(ex); }
@@ -221,7 +262,7 @@ internal sealed unsafe class Between(Func<bool> may, Func<bool> swings, Func<nin
         return pose == (hkaPose*)take.Pose && pose->Skeleton == (hkaSkeleton*)take.Skeleton && pose->ModelPose.Length == take.Count && pose->ModelInSync != 0 ? pose : null;
     }
 
-    private static void Put(Take take, float on) {
+    private static void Put(Take take, float on, Hung? hangs = null) {
         var pose = Now(take);
         if(pose == null) return;
         var model = pose->ModelPose.Data;
@@ -230,7 +271,10 @@ internal sealed unsafe class Between(Func<bool> may, Func<bool> swings, Func<nin
         var hang = take.Partial > 0 ? HangsOn(take, out _) : -1;
         foreach(ref var held in take.Now.AsSpan(0, take.Many)) {
             var (at, turn) = (held.At + held.AtBy * on, Quaternion.Normalize(held.Turn + held.TurnBy * on));
-            if(On(take, model, held.Parent, hang, out var onAt, out var onTurn)) (at, turn) = (onAt + Vector3.Transform(at, onTurn), onTurn * turn);
+            if(held.Parent == Carried) {
+                if(hangs is not { } by || !Carrier(by, out var at_, out var turn_, out var scale_)) continue;
+                (at, turn) = ((at_ + Vector3.Transform(at, turn_)) / scale_, turn_ * turn);
+            } else if(On(take, model, held.Parent, hang, out var onAt, out var onTurn)) (at, turn) = (onAt + Vector3.Transform(at, onTurn), onTurn * turn);
             if(!float.IsFinite(at.X + at.Y + at.Z + turn.W)) continue;
             var bone = BoneAt(pose, held.Bone, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
@@ -287,6 +331,7 @@ internal sealed unsafe class Between(Func<bool> may, Func<bool> swings, Func<nin
             var bone = BoneAt(pose, take.Now[i].Bone, hkaPose.PropagateOrNot.DontPropagate);
             if(bone != null) *bone = take.Game[take.Now[i].Bone];
         }
+        BoneGuard.Had(pose);
     }
 
     /// <summary>(Before it's worked out anew) whoever the game hasn't posed since one of the frames in between: back to how it had them. What was written then

@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 
 /// <summary>What's typed after /slappy, and whom it goes to.</summary>
 internal sealed class SlashCommands(SlashCommands.Windows windows, NamedCommands namedCommands, SwitchCommands switchCommands, InteractionStop interactionStop,
-    CharacterStatus characterStatus, QuickBar quickBar, Phone phone, PhoneSnap phoneSnap, Signs signs, Fight fight, Tumbling tumbling, Throwing throwing, Tipsiness tipsiness, GameHub games) {
+    CharacterStatus characterStatus, QuickBar quickBar, Phone phone, PhoneSnap phoneSnap, Signs signs, Fight fight, Tumbling tumbling, Throwing throwing, Tipsiness tipsiness, GameHub games, Carrying carrying, HeldHands heldHands) {
     /// <summary>The windows they open.</summary>
     internal sealed record Windows(SettingsWindow Main, Window Options, Window Intro, Window Dangle, Window Faces, Window Signs, Window Props, Window Games, QuickBarWindow QuickBar);
 
@@ -55,12 +55,15 @@ internal sealed class SlashCommands(SlashCommands.Windows windows, NamedCommands
                 case Verb.Drop: tumbling.RpDropAll(); return;
                 case Verb.Throw: throwing.RpThrowNow(rest); return;
                 case Verb.Phone: phone.Toggle(); return;
-                case Verb.ChangePose: if(!games.Around.SitsOtherwise()) Say($"[{PluginName}] /slappy cpose changes the way you sit at a game or on your furniture."); return;
+                case Verb.Carry: carrying.Toggle(); return;
+                case Verb.Carries: carrying.ToggleWindow(); return;
+                case Verb.HoldHands: heldHands.Toggle(); return;
+                case Verb.ChangePose: if(!carrying.NextWay() && !games.Around.SitsOtherwise()) Say($"[{PluginName}] /slappy cpose changes the way you carry someone, or sit at a game or on your furniture."); return;
                 case Verb.Settings: windows.Options.IsOpen = true; return;
                 case Verb.Intro: windows.Intro.IsOpen = true; return;
                 case Verb.Window: windows.Main.Toggle(); return;
             }
         }
-        Chat.Print($"[{PluginName}] /slappy: main window. games, phone, photo, dangle, faces, face <name>, signs, sign <name>, signs off, props, throw, drop, status, status <name>, fight, cpose, caffeine. bar, bar settings: the Quick Bar. settings, intro. stop: end everything. on, off.");
+        Chat.Print($"[{PluginName}] /slappy: main window. games, phone, photo, dangle, faces, face <name>, signs, sign <name>, signs off, props, throw, drop, status, status <name>, fight, carry, hold hands, cpose, caffeine. bar, bar settings: the Quick Bar. settings, intro. stop: end everything. on, off.");
     }
 }

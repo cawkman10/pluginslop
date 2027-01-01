@@ -216,9 +216,11 @@ internal sealed class PickList {
             wide -= aside;
         }
         wide += aside;
+        // (one or the other: it drips off the lip, with the tongue in)
+        var half = new Vector2(plain ? wide : (wide - gap) / 2, tall);
+        if(!plain) { if(PhoneButton("Tongue", half, p.Tongue)) { p.Tongue = !p.Tongue; p.Drool &= !p.Tongue; changed = let = true; } ImGui.SameLine(0, gap); }
+        if(PhoneButton("Drool", half, p.Drool && !p.Tongue)) { p.Drool = !p.Drool || p.Tongue; p.Tongue = false; changed = let = true; }
         if(!plain) {
-            var half = new Vector2(wide, tall);
-            if(PhoneButton("Tongue", half, p.Tongue)) { p.Tongue = !p.Tongue; changed = let = true; }
             if(p.Tongue) {
                 Slider("Tongue tilt", ref p.TongueLift, -TongueLiftMost, TongueLiftMost, 0, "%+.0f\u00b0", 1, 0);
                 Slider("Tongue side", ref p.TongueSide, -TongueLiftMost, TongueLiftMost, 0, "%+.0f\u00b0", 1, 0);
