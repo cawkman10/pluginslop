@@ -410,7 +410,7 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
 
     internal static void Receive(RemotePlayer remote, JsonElement d) {
         var said = new TouchSaid?[2];
-        if(d.TryGetProperty("h", out var list) && list.ValueKind == JsonValueKind.Array)
+        if(d.Says("h", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach(var h in list.EnumerateArray()) {
                 if(h.ValueKind != JsonValueKind.Object || Int(h, "s", -1) is not (0 or 1)) continue;
                 var side = Int(h, "s", -1);
@@ -429,7 +429,7 @@ internal sealed class PeopleHands(Settings config, Pairs pairs, Consents consent
 
     /// <summary>Whether what a pair's hand is on is a part of you that's never touched here: they're told no for it (Refusals.cs).</summary>
     internal bool Oversteps(JsonElement d, string mine) {
-        if(!d.TryGetProperty("h", out var list) || list.ValueKind != JsonValueKind.Array) return false;
+        if(!d.Says("h", out var list) || list.ValueKind != JsonValueKind.Array) return false;
         foreach(var h in list.EnumerateArray()) {
             if(h.ValueKind != JsonValueKind.Object || Str(h, "to") != mine || (uint)Int(h, "z", -1) >= (uint)ZoneDef.All.Length) continue;
             var zone = Int(h, "z", -1);

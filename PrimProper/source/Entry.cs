@@ -221,10 +221,7 @@ internal static class CarryOver {
             var settings = JsonConvert.DeserializeObject<Settings>(File.ReadAllText(theirs), SettingsStore.Reads);
             if(settings == null) return;
             settings.IntroSeen = false;
-            // (the Quick Bar's buttons for what this one hasn't got: off it)
-            if(settings.QuickBar?.Slots is { } slots)
-                for(var i = 0; i < slots.Length; i++)
-                    if(slots[i] is "main:hold" or "main:carry" or "main:tail" or "main:kiss" or "main:hug" or "main:leash" or "main:balloon") slots[i] = null;
+            Fits(settings);
             var from = Path.Combine(folder, Entry.OriginalInternalName);
             var to = Interface.GetPluginConfigDirectory();
             Copy(Path.Combine(from, "sync"), Path.Combine(to, "sync"), link: false);
@@ -233,6 +230,13 @@ internal static class CarryOver {
             SettingsStore.Write(mine, SettingsStore.TextOf(settings));   // (last: anything wrong before, and it's all tried again next time)
             Done = true;
         } catch(Exception ex) { throw new Trouble(ex); }
+    }
+
+    /// <summary>The Quick Bar's buttons for what this one hasn't got: off it.</summary>
+    internal static void Fits(Settings settings) {
+        if(settings.QuickBar?.Slots is { } slots)
+            for(var i = 0; i < slots.Length; i++)
+                if(slots[i] is "main:hold" or "main:carry" or "main:tail" or "main:kiss" or "main:hug" or "main:leash" or "main:balloon") slots[i] = null;
     }
 
     private static void Copy(string from, string to, bool link) {

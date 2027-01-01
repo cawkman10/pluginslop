@@ -33,11 +33,20 @@ internal sealed class SeatPoseMenu {
                 var row = Math.Min(many, 5); var each = (wide - gap * (row - 1)) / row;
                 for(var i = 0; i < many; i++) { if(i % row != 0) ImGui.SameLine(); if(Choice("way", $"{i + 1}", each, poses.Mine == i)) poses.Mine = i; }
             }
+            if(side == null && poses.Grounds is > 0 and var grounds) {
+                PanelHeading("Ground sit", FontAwesomeIcon.Seedling, wide);
+                var row = Math.Min(grounds, 5); var each = (wide - gap * (row - 1)) / row;
+                for(var i = 0; i < grounds; i++) { if(i % row != 0) ImGui.SameLine(); if(Choice("ground", $"{i + 1}", each, poses.Mine == many + i)) poses.Mine = many + i; }
+            }
             if(seats.Yours is { P.Rig.Wet: > 0, P.Rig.Sits.Length: > 0 }) {
                 PanelHeading("Where", FontAwesomeIcon.HotTub, wide);
                 if(Choice("where", "In the water", half, !seats.OnRim) && seats.OnRim) seats.Rim(); ImGui.SameLine(); if(Choice("where", "On the rim", half, seats.OnRim) && !seats.OnRim) seats.Rim();
                 PanelHeading("Arms", FontAwesomeIcon.HandPaper, wide);
                 if(Choice("arms", "On the rim", half, seats.Arms)) seats.Arms = true; ImGui.SameLine(); if(Choice("arms", "Free", half, !seats.Arms)) seats.Arms = false;
+            }
+            if(side == null && seats.Yours != null) {
+                PanelHeading("Height", FontAwesomeIcon.ArrowsAltV, wide);
+                var up = seats.Nudge.Up * 100; if(SeatPanel.Slide("##height", ref up, seats.Lowest * 100, SeatNudge.High * 100, "%.0f cm", 250)) seats.Nudge = seats.Nudge with { Up = up / 100 };
             }
             if(side != null) {
                 PanelHeading("Hands", FontAwesomeIcon.HandPaper, wide);

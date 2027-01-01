@@ -38,12 +38,13 @@ internal sealed partial class OptionsWindow : Window {
     private readonly GhostPicture ghosts;
     private readonly PluginLinks pluginLinks;
     private readonly Lazy<SettingsConnection> connection;
+    private readonly TakeOver takeOver;
     private readonly Action save;
     private readonly Action<Settings> updateKeyCapture;
     private readonly Action<int, int, float> bindingButton;
 
     internal OptionsWindow(Settings mainConfig, Keys keys, KeyConditions keyConditions, GhostPicture ghosts,
-        PluginLinks pluginLinks, Lazy<SettingsConnection> connection, Action save, Action<Settings> updateKeyCapture, Action<int, int, float> bindingButton)
+        PluginLinks pluginLinks, Lazy<SettingsConnection> connection, TakeOver takeOver, Action save, Action<Settings> updateKeyCapture, Action<int, int, float> bindingButton)
         : base($"{PluginInfo.PluginName} settings###GrabbySlappyOptions") {
         this.mainConfig = mainConfig;
         this.keys = keys;
@@ -51,6 +52,7 @@ internal sealed partial class OptionsWindow : Window {
         this.ghosts = ghosts;
         this.pluginLinks = pluginLinks;
         this.connection = connection;
+        this.takeOver = takeOver;
         this.save = save;
         this.updateKeyCapture = updateKeyCapture;
         this.bindingButton = bindingButton;
@@ -65,6 +67,9 @@ internal sealed partial class OptionsWindow : Window {
         told = SupportSettings.Of(mainConfig);
         search = indexed = string.Empty;
         resetPage = null;
+        taking = false;
+        original = takeOver.There;
+        tookSays = string.Empty;
         drawer = modified = false;
         pendingReset = null;
         scrollTop = true;

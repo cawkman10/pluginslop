@@ -28,6 +28,10 @@ internal sealed class TouchRules(Settings config, Pairs pairs, PairList pairList
     }
 
     private void Refused(StringBuilder text, string word, Func<string, bool> allowed, bool always) {
+        // (nearly always nobody is: then there's nobody to be named)
+        var any = false;
+        foreach(var remote in pairs.All) if(any = remote.Owner != 0 && !allowed(remote.Uid)) break;
+        if(!any) { if(always) text.Append(",\"").Append(word).Append("\":[]"); return; }
         List<string>? no = null, yes = null;
         foreach(var remote in pairs.All) {
             if(remote.Owner == 0 || pairs.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
@@ -48,7 +52,7 @@ internal sealed class TouchRules(Settings config, Pairs pairs, PairList pairList
     internal void ReceiveTouch(RemotePlayer remote, JsonElement d) {
         static void Names(JsonElement d, string name, HashSet<string> into) {
             into.Clear();
-            if(!d.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return;
+            if(!d.Says(name, out var list) || list.ValueKind != JsonValueKind.Array) return;
             foreach(var one in list.EnumerateArray())
                 if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } who && into.Count < TouchNames) into.Add(who);
         }
@@ -56,7 +60,7 @@ internal sealed class TouchRules(Settings config, Pairs pairs, PairList pairList
         Names(d, "txo", remote.Consent.TouchAllows);   // (an older version's throws go by it)
         remote.Consent.Throws = Own(d, "ntw");
         static RefusedBy? Own(JsonElement d, string word) {
-            if(!d.TryGetProperty(word, out var list) || list.ValueKind != JsonValueKind.Array) return null;
+            if(!d.Says(word, out var list) || list.ValueKind != JsonValueKind.Array) return null;
             var said = new RefusedBy(new(), new());
             Names(d, word, said.Denies);
             Names(d, word + "o", said.Allows);

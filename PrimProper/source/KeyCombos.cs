@@ -17,12 +17,13 @@ internal static class KeyList {
     internal static Row Crouch { get; } = new(9, nameof(Settings.CrouchKey), c => ref c.CrouchKey, With: Extra.Wheel);
     internal static Row LeftHand { get; } = new(10, nameof(Settings.LeftHandKey), c => ref c.LeftHandKey, false);
     internal static Row RightHand { get; } = new(11, nameof(Settings.RightHandKey), c => ref c.RightHandKey, false);
+    internal static Row Props { get; } = new(25, nameof(Settings.PropKey), c => ref c.PropKey);
     internal static Row PhoneAim { get; } = new(18, nameof(Settings.PhoneAimKey), c => ref c.PhoneAimKey);
 
     internal static Row HandLock { get; } = new(3, nameof(Settings.HandLockKey), c => ref c.HandLockKey);
 
     private static readonly Row[] rows = [
-        Grab, LeftHand, RightHand, HandLock, LetGo, Crouch, PhoneAim,
+        Grab, LeftHand, RightHand, HandLock, LetGo, Crouch, PhoneAim, Props,
     ];
 
     internal static System.ReadOnlySpan<Row> All => rows;

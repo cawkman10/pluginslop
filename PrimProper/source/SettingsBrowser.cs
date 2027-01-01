@@ -236,7 +236,30 @@ internal sealed partial class OptionsWindow {
             ImGui.PopID();
         }
         if(searching && alpha < 1) ImGui.PopStyleVar();
+        if(page == Page.General && !results) FromOriginal();
         return changed;
+    }
+
+    private bool taking, took, original;
+    private string tookSays = string.Empty;
+
+    /// <summary>The original's settings brought over again: asked once more first, as all of yours go.</summary>
+    private void FromOriginal() {
+        ImGui.Spacing();
+        GroupHeading("Slappy & Grabby", Page.General);
+        if(!original) { ImGui.TextDisabled("No Slappy & Grabby settings on this computer."); return; }
+        if(taking) {
+            ImGui.TextWrapped("Replace your settings here with the ones Slappy & Grabby last saved? Your sync code stays. Pairs get the permissions you gave them there, and missing pairs are added.");
+            var space = ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X;
+            if(ToolButton("Copy settings", FontAwesomeIcon.FileImport, space * .58f, Look.Accent)) { (took, tookSays) = takeOver.Take(); taking = false; }
+            ImGui.SameLine();
+            ImGui.PushID("take");
+            if(ToolButton("Cancel", FontAwesomeIcon.Times, space * .42f, Look.Soft)) taking = false;
+            ImGui.PopID();
+            return;
+        }
+        if(ToolButton("Copy settings from Slappy & Grabby", FontAwesomeIcon.FileImport, MathF.Min(24 * Em, ImGui.GetContentRegionAvail().X), Look.Accent)) (taking, tookSays) = (true, string.Empty);
+        if(tookSays.Length > 0) ImGui.TextColored(took ? Look.Soft : Look.Coral, tookSays);
     }
 
     /// <summary>What's listed: the page's own - or, of all of them, what's found, changed or your favorite.</summary>

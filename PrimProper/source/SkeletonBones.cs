@@ -36,7 +36,7 @@ internal static unsafe partial class Skeletons {
         if(skeleton == null || skeleton->PartialSkeletons == null || skeleton->PartialSkeletonCount < 1) return null;
         var pose = skeleton->PartialSkeletons[0].GetHavokPose(0);
         if(pose == null || pose->Skeleton == null || pose->Skeleton->Bones.Length > 4096) return null;
-        if(Presence.OnFrame && Presence.Seen(actor) is >= 0 and var place)
+        if(Presence.OnFrame && Presence.SeenAt(actor) is >= 0 and var place)
             last = new() { Actor = actor, AsOf = Presence.AsOf, Place = place, Draw = characterBase, Skeleton = skeleton, Partials = skeleton->PartialSkeletons, Pose = pose, Bones = pose->Skeleton };
         FirstTouch.Of(actor);
         return pose;

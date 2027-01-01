@@ -34,10 +34,10 @@ internal static class FaceSaid {
     internal static void ReceiveIdleFace(RemotePlayer remote, JsonElement d) {
         remote.Expression.IdleFace = null;
         remote.Expression.IdleTongueLift = 0;
-        remote.Expression.IdleFaceInEmotes = !(d.TryGetProperty("idfe", out var through) && through.NumInt32(out var over) && over == 0);
-        remote.Expression.IdleTongueSide = d.TryGetProperty("idts", out var ts) && ts.ValueKind == JsonValueKind.Number && ts.TryGetSingle(out var swung) && float.IsFinite(swung)
+        remote.Expression.IdleFaceInEmotes = !(d.Says("idfe", out var through) && through.NumInt32(out var over) && over == 0);
+        remote.Expression.IdleTongueSide = d.Says("idts", out var ts) && ts.ValueKind == JsonValueKind.Number && ts.TryGetSingle(out var swung) && float.IsFinite(swung)
             ? Math.Clamp(swung, -TongueLiftMost, TongueLiftMost) : 0f;
-        if(!d.TryGetProperty("idf", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() < 2) return;
+        if(!d.Says("idf", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() < 2) return;
         if(!a[0].NumInt32(out var id) || !a[1].NumSingle(out var strength) || !float.IsFinite(strength)) return;
         // (combined: the mouth's own expression - 0 none; -1 not combined)
         var mouthStyle = a.GetArrayLength() > 7 && a[7].NumInt32(out var other) ? (IdleLookFor(other) != null ? other : 0) : -1;

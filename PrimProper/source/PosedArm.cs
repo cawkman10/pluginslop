@@ -96,9 +96,9 @@ internal sealed partial class Arms {
     }
 
     /// <summary>...the hand turned so (model space).</summary>
-    internal static unsafe (float Swing, Vector2 Room) PlaceArm(Body body, PoseView pose, int side, Vector3 wrist, Quaternion hand, Vector3 elbowWay, float swing, PutArm keep, BoneSet touched) {
+    internal static unsafe (float Swing, Vector2 Room) PlaceArm(Body body, PoseView pose, int side, Vector3 wrist, Quaternion hand, Vector3 elbowWay, float swing, PutArm keep, BoneSet touched, bool pulled = true) {
         if(ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out var collar)) return default;
-        var placed = keep.Solve(arm, HangOf(now, collar), new ArmAsked(wrist, hand, elbowWay, swing / (MathF.PI / 180)));
+        var placed = keep.Solve(arm, HangOf(now, collar), new ArmAsked(wrist, hand, elbowWay, swing / (MathF.PI / 180), pulled));
         return WriteArm(body, pose, arm, placed, touched) ? SwingOf(placed) : default;
     }
 

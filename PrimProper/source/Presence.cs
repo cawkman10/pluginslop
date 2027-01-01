@@ -73,6 +73,9 @@ internal static partial class Presence {
     internal static bool OnFrame => thread != 0 && Environment.CurrentManagedThreadId == thread;
     private static int asOf;
 
+    /// <summary>Another number: somebody has come or gone, or is somebody else, since. (Not looked at who comes and goes: another each phase.)</summary>
+    internal static int Seen => occupants?.Looks ?? asOf;
+
     // ---- who has gone
 
     private static Occupants? occupants;
@@ -220,7 +223,7 @@ internal static partial class Presence {
     }
 
     /// <summary>The place in the game's list it was last seen at. -1: none.</summary>
-    internal static int Seen(nint address) => places.TryGetValue(address, out var place) ? place : -1;
+    internal static int SeenAt(nint address) => places.TryGetValue(address, out var place) ? place : -1;
     /// <summary>It's at that place now.</summary>
     internal static bool Still(nint address, int place) => table(place) == address;
 
@@ -274,6 +277,8 @@ internal sealed class Occupants(int listSize, int slotCount, Action<nint[], uint
     internal int Count => there.Count;
     internal bool Has(nint address) => there.ContainsKey(address);
     internal int LateIds { get; private set; }
+    /// <summary>How many looks found anybody anywhere else than the one before.</summary>
+    internal int Looks { get; private set; }
 
     internal static bool NoId(uint id) => id is 0 or 0xE0000000;
     private static bool Same(uint was, uint now) => was == now || NoId(was);
@@ -284,6 +289,7 @@ internal sealed class Occupants(int listSize, int slotCount, Action<nint[], uint
         (seen, seenLast, seenIds, seenIdsLast) = (seenLast, seen, seenIdsLast, seenIds);
         read(seen, seenIds);
         if(seen.AsSpan().SequenceEqual(seenLast) && seenIds.AsSpan().SequenceEqual(seenIdsLast)) return;   // (nearly always)
+        Looks++;
         for(var i = 0; i < listSize; i++) See(i, seen[i]);
         Arrive();
         // (the slots after that: only who isn't in the list)

@@ -430,7 +430,7 @@ public sealed partial class Plugin : IDisposable {
         HearProps(propMakers);
         unsafe {
             passedOut = new PassedOut(mainConfig, tipsiness, breath, pairs.ByCode, new(() => SelfActor()?.Address ?? 0, pairs, () => tipsiness.Off || InDuty || Moment.GPosing || fight.Down),
-                new(who => games!.Around.Seats.Stays(who) is var stays ? (Seated(who) || stays, standing!.Leant(who), stays) : default, fight.FightSkeletonOf, kissBones.KissDone), [
+                new(who => games!.Around.Seats.Asleep(who) is var stays ? (Seated(who) || stays != OutSeat.None, standing!.Leant(who), stays) : default, fight.FightSkeletonOf, kissBones.KissDone), [
                     // (pairs are told so. No hand's left on anything, locked or not: it stayed up there, the arm drawn out to it. Not what everything
                     // let go of does besides: a leash stays where it is, pairs' hands stay on you)
                     new("the phone", _ => phone.PutAway()),
@@ -440,7 +440,7 @@ public sealed partial class Plugin : IDisposable {
         }
         unsafe {
             standing = new StandingBody(pairs.ByCode, leans, tipsiness, crouching, passedOut, scene, overlay, new() {
-                Me = () => SelfActor()?.Address ?? 0, Pairs = pairs, Leashed = static _ => false, Busy = phoneBodies.CrowdBusy, Kissed = kissing.InPose, Carried = scene.InCarryPose,
+                Me = () => SelfActor()?.Address ?? 0, Pairs = pairs, Leashed = static _ => false, Busy = phoneBodies.CrowdBusy, Kissed = kissing.InPose, Carried = scene.InCarryPose, Rests = who => games!.Around.Rests(who),
                 Phones = phoneBodies.InPhonePose, LinedUp = static _ => false, AtLips = propHands.RpAtLips, Holds = () => holds.HandBusy(0) || holds.HandBusy(1), Looks = () => Environment.TickCount64 - leanView.LastLook < 500, Slides = () => leans.Slid == (SelfActor()?.Address ?? 0) ? leans.LeanSide() : -1,
                 Lies = (who, side) => propHands.RpArmOf(who, side) is { } arm && arm.Weight > .45f && arm.Type.StartsWith("lean", StringComparison.Ordinal),
                 Leg = (who, side) => legHandles!.LegWanted(who, side), LegsBack = () => legHandles!.ResetPoses(), LegDragged = () => legHandles!.FootDragged(), TakeStance = stances.Take,
@@ -470,8 +470,9 @@ public sealed partial class Plugin : IDisposable {
         leanFrame = new LeanFrame(config, leans, leanAgain, leanPicker, leanPoses, standing, propPack, props, propHands, mouseOwner, pairs.All);
         propOffers = new PropOffers(mainConfig, props, propDoings, propSharing, propHands, standing, tipsyScreen, flameDrag, mouseOwner.BlockGrab, Image);
         var propMenus = new PropMenus(props, propDoings, propOwners, propMakers);
-        propHandles = new PropHandles(config, props, placedProps, propGhost, propModels, propDoings, propOwners, propFaces, mouseOwner, surfaceLook, tipsyScreen,
-            propHands, handleGhost, handleScreen, grabbing, propOffers, overlay, Save, leanView,
+        var limbHandle = new LimbHandle(mouseOwner, handleScreen, handleGhost, () => UiScale, PluginTip.Show);
+        propHandles = new PropHandles(config, keys, props, placedProps, propGhost, propModels, propDoings, propOwners, propFaces, mouseOwner, surfaceLook, tipsyScreen,
+            propHands, limbHandle, grabbing, propOffers, overlay, Save, leanView,
             propMenus, ballGame, tumbling, throwing);
 
         // ---- what was kept from last time
@@ -494,13 +495,14 @@ public sealed partial class Plugin : IDisposable {
         // (registered first, before the windows its buttons open)
         var mainPanel = new Lazy<MainPanel>(() => new(mainConfig, bindings, MakeTiles(), new RightNow(mainConfig, handModes, fight, propDoings, phone), interactionStop!, Ghosts, introWindow!, optionsWindow!,
             quickBarWindow!, quickBar!, pairListView!, syncToolbar!, pairs.All, onlineCount!, serverLink!, Save));
-        settingsWindow = new SettingsWindow(mainPanel, () => frames.Lists?.Resting, () => renderOrder.Problem);
-        windows.AddWindow(settingsWindow);
+        windows.AddWindow(settingsWindow = new SettingsWindow(mainPanel, () => frames.Lists?.Resting, () => renderOrder.Problem));
         var pairMenu = new PairSettingsMenu(mainConfig, pairList, pairSounds, consents, (ref Settings.EmotePolicy policy, float width) => optionsWindow!.EmoteSwitch(ref policy, width, true));
         windows.AddWindow(pairPermissions = new PairPermissionsWindow(mainConfig, pairRoster, pairList, pairSounds, consents, pairMenu, () => serverLink!, Save));
         // (what it says of the connection is made further down)
         var connection = new Lazy<SettingsConnection>(() => new(pairRoster, autoPairs, pairs, serverLink!, onlineCount!, mainConfig, pluginLinks));
-        optionsWindow = new OptionsWindow(mainConfig, keys, keyConditions, Ghosts, pluginLinks, connection, Save, c => { if(keys.UpdateKeyCapture(c)) Save(); }, bindings.BindingButton);
+        var takeOver = new TakeOver(mainConfig, Interface.ConfigFile.FullName, System.IO.Path.Combine(Interface.ConfigFile.DirectoryName!, Entry.OriginalInternalName), static () => !Client.IsGPosing,
+            uids => serverLink!.PairsCame(uids), () => { (LoggingOn, ChatQuiet) = (mainConfig.DebugLog, mainConfig.ChatMuted); pairList.GiveAutoPrefsCodes(); Save(); });
+        optionsWindow = new OptionsWindow(mainConfig, keys, keyConditions, Ghosts, pluginLinks, connection, takeOver, Save, c => { if(keys.UpdateKeyCapture(c)) Save(); }, bindings.BindingButton);
         windows.AddWindow(optionsWindow);
         // (who lets go when everything's let go of, in this order: tests/StopAll/order.txt)
         letGo.Add("hands leaning on something", leans.LetGo);
@@ -532,9 +534,8 @@ public sealed partial class Plugin : IDisposable {
         faceReasons = new FaceReasons(mainConfig, faces, idleWearers, propFaces, crowdLooks, handFrame, pairs, phone);
         var quickCatalog = new QuickCatalog();
         quickBar = new QuickBar(mainConfig, quickCatalog, Save);
-        signsWindow = new SignsWindow(signs, signSelection, pairEmotes, mainConfig, width => optionsWindow.EmoteSwitch(ref mainConfig.PairEmotes, width), devKey, Save,
-            quickBar, signEdits);
-        windows.AddWindow(signsWindow);
+        windows.AddWindow(signsWindow = new SignsWindow(signs, signSelection, pairEmotes, mainConfig, width => optionsWindow.EmoteSwitch(ref mainConfig.PairEmotes, width), devKey, Save,
+            quickBar, signEdits));
 
         // ---- stopping, commands, what pairs are told and tell
         interactionStop = new InteractionStop(mainConfig, propDoings, signs, wornFace, fight, letGo.Now, phone, mouseOwner, signEdits, Save);
@@ -570,7 +571,7 @@ public sealed partial class Plugin : IDisposable {
 
         // ---- the Quick Bar and the last windows
         windows.AddWindow(rpWindow = new PropsWindow(mainConfig, propWishes, props, propDoings, heldThings, placedProps, propOffers, propMenus, tipsiness,
-            devKey, Save, phone, quickBar, ballGame, throwing));
+            devKey, Save, phone, quickBar, ballGame, throwing)); games.PropsWanted += rpWindow.Toggle;
         propBubbles = new PropBubbles(mainConfig, props, propDoings, placedProps, propOffers, propSharing, rpWindow, propMenus, Save, throwing, phone);
         quickTiles = MakeTiles();
         // (what can go on the Quick Bar, in the picker's order)
@@ -579,8 +580,7 @@ public sealed partial class Plugin : IDisposable {
         quickCatalog.Add(new QuickSigns(mainConfig, phone, phoneFaces, signSelection, pairEmotes, signs).Source);
         quickCatalog.Add(new QuickFaces(mainConfig, phone, phoneFaces, wornFace, heldFaces, Save).Source);
         var quickPickWindow = new QuickPickWindow(quickBar, quickCatalog);
-        quickBarWindow = new QuickBarWindow(quickBar, quickCatalog, quickPickWindow);
-        windows.AddWindow(quickBarWindow);
+        windows.AddWindow(quickBarWindow = new QuickBarWindow(quickBar, quickCatalog, quickPickWindow));
         windows.AddWindow(quickPickWindow);
         quickBarView = new QuickBarView(quickBar, quickCatalog, quickBarWindow, quickPickWindow);
         introWindow = new IntroWindow(mainConfig, Save);
@@ -591,7 +591,7 @@ public sealed partial class Plugin : IDisposable {
         crouchFrame = new CrouchFrame(mainConfig, keys, crouching, stances, standing, actorSettings, ownActors, holds, pairs, phoneMouse, phonePoser, gposeSession);
         kissFrame = new KissFrame(kissBones, stances, crouchFrame, phonePoser, perf);
         standInsFrame = new StandInsFrame(standIns, propModels, companions);
-        frameStart = new FrameStart(mainConfig, mouseOwner, perf, keys, phone, settingsWindow, optionsWindow, introWindow);
+        frameStart = new FrameStart(mainConfig, mouseOwner, perf, keys, phone, settingsWindow, optionsWindow, introWindow, new HiddenLooks(mainConfig, overlay, pairs));
 
         slashCommands = new SlashCommands(new(settingsWindow, optionsWindow, introWindow, dangleWindow, faceWindow, signsWindow, rpWindow, games.Window, quickBarWindow),
             namedCommands, switchCommands, interactionStop, characterStatus, quickBar, phone, phoneSnap, signs, fight, tumbling, throwing, tipsiness, games);

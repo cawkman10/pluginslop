@@ -64,6 +64,7 @@ public sealed class Settings : IPluginConfiguration {
     public System.Numerics.Vector2 RpPoolAt = new(-1, -1);
     public bool RpCardHosted, RpWheelHosted, RpCardEye, RpCardAbove, RpCardWalks = true, RpCardPlayers = true;   // (card tables: you deal at poker; through your own eyes; to your seat by itself)
     public float RpPoolSize = 1;                // (...a pool)
+    public bool SkipHidden;                     // (whoever's behind a wall isn't posed: HiddenPeople.cs. Off till it's been tried out)
     public bool RpRooms = true;                 // (under water, in steam: seen on your own screen)
     public bool RpWetSkin = true;               // (wet skin out of the water, sweat in a sauna)
     public Dictionary<string, float>? RpSizes;  // (what else there is to put up, by its type: 1 to 2)
@@ -195,6 +196,7 @@ public sealed class Settings : IPluginConfiguration {
     public float PhoneCrowdWithin = 8f;        // (the people around, listed on the phone: this near you, metres)
     public bool PhoneCrowdNpc = true, PhoneCrowdPc = true;   // (...NPCs, players)
     public bool PhoneRightHand;                 // the phone in the right hand: every mode's setup mirrored
+    public int PropKey;                         // held: props in the world react to the mouse, only then (0 = not set: always)
     public int PhoneAimKey = (int)VirtualKey.SHIFT;   // held in Selfie: the phone stays where it's held, the camera turns its view (down over your body); a tap: back on your face. 0 = not set
     // the phone camera's field of view - radians, as the game (and Cammy) have it: the game's own is 0.78, zooming in to
     // 0.69. As it comes out, and how far the wheel zooms in / out (a notch: the game's own step, 5 degrees)

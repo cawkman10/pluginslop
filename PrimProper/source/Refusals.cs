@@ -62,14 +62,14 @@ internal sealed class Refusals(Pairs pairs, PairRoster roster) {
     private const int After = 1200;
 
     /// <summary>A hand holding yours.</summary>
-    private static bool HandHeld(JsonElement d, string mine) => List(d, "h") is { } list && list.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.Object && e.TryGetProperty("to", out var to) && Is(to, mine) &&
+    private static bool HandHeld(JsonElement d, string mine) => List(d, "h") is { } list && list.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.Object && e.Says("to", out var to) && Is(to, mine) &&
         Int(e, "z", -1) is var zone && (uint)zone < (uint)ZoneDef.All.Length && ZoneDef.All[zone].Kind == ZoneKind.Hand);
 
     internal void Forget(string uid) { overstepped.Remove(uid); foreach(var (word, _) in Words) until.Remove((word, uid)); }
     internal void Clear() { until.Clear(); overstepped.Clear(); }
 
     private static bool Is(JsonElement one, string who) => one.ValueKind == JsonValueKind.String && who.Length > 0 && one.ValueEquals(who);
-    private static JsonElement? List(JsonElement d, string word) => d.TryGetProperty(word, out var list) && list.ValueKind == JsonValueKind.Array ? list : null;
+    private static JsonElement? List(JsonElement d, string word) => d.Says(word, out var list) && list.ValueKind == JsonValueKind.Array ? list : null;
     /// <summary>["who", ...]</summary>
     private static bool Any(JsonElement d, string word, string who) => List(d, word) is { } list && list.EnumerateArray().Any(e => Is(e, who));
     /// <summary>[..., "who", ...] with it in that place.</summary>
@@ -77,5 +77,5 @@ internal sealed class Refusals(Pairs pairs, PairRoster roster) {
     /// <summary>[["who", ...], ...]</summary>
     private static bool First(JsonElement d, string word, string who) => List(d, word) is { } list && list.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.Array && e.GetArrayLength() > 0 && Is(e[0], who));
     /// <summary>[{"to":"who", ...}, ...]</summary>
-    private static bool To(JsonElement d, string word, string who) => List(d, word) is { } list && list.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.Object && e.TryGetProperty("to", out var to) && Is(to, who));
+    private static bool To(JsonElement d, string word, string who) => List(d, word) is { } list && list.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.Object && e.Says("to", out var to) && Is(to, who));
 }

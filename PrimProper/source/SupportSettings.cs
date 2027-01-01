@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 /// No game in here: tests/SupportLog holds the list against Settings.cs.</summary>
 internal static class SupportSettings {
     internal static readonly string[] May = """
-        Enabled InGpose InDuty Key GroupKey HandLockKey ChatMuted DebugLog PerfLog LeadStrangersTest LetGoKey DefHandsOk DefLeashOk DefCarryOk
+        Enabled InGpose InDuty Key GroupKey HandLockKey ChatMuted DebugLog PerfLog SkipHidden LeadStrangersTest LetGoKey DefHandsOk DefLeashOk DefCarryOk
         DefKissOk DefUndressOk DefDpsOk DefTouchOk DefThrowOk DefFluidsOk PairEmotes ConsentNotifications ConsentSound ShowHandPreview RpHead RpWears
         RpTipsyBody RpTipsyWalk RpScreenDrunk RpScreenHigh RpTab RpScreenCalm RpShare RpBubble RpLoose RpTumble RpPassOut RpScreenOut RpCaffeineBody
         RpScreenCaffeine RpCaffeineLooks RpEarsOn RpEarsAll RpRooms RpWetSkin RpPoolSize RpSaunaWalls RpEars RpFed RpLetIn RpBurnsFor RpTossStays
@@ -18,7 +18,7 @@ internal static class SupportSettings {
         RpRaceSize RpRaceLift RpGameHidesHud RpFire RpFireLight RpFireSoft FetchPropsAhead FetchBubble RpBubbleScale RpBubbleOpacity RpIce RpLipAt
         RpSmoke RpLife ShowPosePreview DrawInPicture SurfaceSkin MeasuredSpots UseHands GrabObjects GrabTwist ThumbSpread ThumbLift ThumbTwist
         ThumbHinge ThumbBaseBend MoreArmExamples PenisAdaptiveGrip SnapToSkin WrapFingers ThumbOpen FlipPalm ClickTime CancelArmChanges KeepNpcsInView
-        KeybindHuds KeybindNoWeapon OverrideGameKeybinds LeftHandKey RightHandKey DangleStyle LipsOffsetSet PermaDangle DangleParts DangleNoLeft
+        KeybindHuds KeybindNoWeapon OverrideGameKeybinds LeftHandKey RightHandKey PropKey DangleStyle LipsOffsetSet PermaDangle DangleParts DangleNoLeft
         DangleNoRight DangleNpcs CrouchKey LeashGripCurl LeashThumbCurl LeashVanillaTest PreserveEmotion PreserveSign IdleFace
         IdleFaceStrength IdleFaceLinked IdleMouthStrength IdleFaceTongueSide IdleCheekStrength IdleFaceInEmotes IdleFaceCombine IdleFaceMouth
         IdleFaceTongue IdleFaceTongueLift RoomEcho SfxAll SfxReverb SfxRoom SfxDamp SfxWidth SfxPreDelayMs SfxFarReverb SfxMuffle

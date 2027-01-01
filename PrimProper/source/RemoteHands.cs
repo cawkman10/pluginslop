@@ -14,7 +14,7 @@ internal sealed class StateIn(StateIn.Part[] parts) {
     private readonly HashSet<string> failedSaid = new();
 
     internal void Read(RemotePlayer remote, JsonElement state) {
-        foreach(var part in parts) {
+        using(MessageWords.Read(state)) foreach(var part in parts) {
             try { part.Read(remote, state); }
             catch(Exception ex) {
                 if(failedSaid.Add($"{remote.Uid} {part.Name}")) Log.Warning(ex, $"[sync] {APair(remote.Uid)}: their {part.Name} couldn't be read - the rest is taken");

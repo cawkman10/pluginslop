@@ -4,12 +4,13 @@ namespace GrabbySlappy;
 
 /// <summary>What a frame of the windows begins with: the mouse, the screen, the keys.</summary>
 internal sealed class FrameStart(Settings config, MouseOwner mouseOwner, Perf perf, Keys keys, Phone phone,
-    SettingsWindow settingsWindow, OptionsWindow optionsWindow, IntroWindow introWindow) {
+    SettingsWindow settingsWindow, OptionsWindow optionsWindow, IntroWindow introWindow, HiddenLooks hidden) {
     internal void Run() {
         if(mouseOwner is { Dragging: not null, ByHand: false }) mouseOwner.Buttons(ImGui.IsMouseDown(ImGuiMouseButton.Left), ImGui.IsMouseDown(ImGuiMouseButton.Right));
         perf.PerfFrame(false);
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
         Unseen.Screen(view.Pos, view.Size);
+        hidden.Step();
         keys.FrameStart();
         // (every window with the keybinds in it closed while it waited for a key: not waiting any more - or no key of ours
         // works. The options window (/slappy settings) and the introduction show them too, without the main window up)

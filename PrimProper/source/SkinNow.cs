@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -266,10 +268,18 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
             // (eased: undoing Customize+ by what was measured, and measuring what that gives, went back and forth every frame - each frame's undo set
             // the next frame's measure off the other way, and every posed finger shook a little. The other a little too: it's measured on last frame's pose)
             var eased = !body.WasHidden(i);
-            delta[i] = oldDelta == null || !eased || its.IsIdentity && oldDelta[i].IsIdentity ? its : Matrix4x4.Lerp(oldDelta[i], its, 0.5f);
-            local[i] = oldLocal == null || !eased || own.IsIdentity && oldLocal[i].IsIdentity ? own : Matrix4x4.Lerp(oldLocal[i], own, LocalDeltaEase);
+            delta[i] = oldDelta == null || !eased || its.IsIdentity && oldDelta[i].IsIdentity ? its : Eased(oldDelta[i], its, 0.5f);
+            local[i] = oldLocal == null || !eased || own.IsIdentity && oldLocal[i].IsIdentity ? own : Eased(oldLocal[i], own, LocalDeltaEase);
         }
         (body.Delta, body.LocalDelta, body.DeltaFrame) = (delta, local, renderFrame);
+    }
+
+    /// <summary>On its way there - and there, once it's nearer than can be told. (Ever a little less away from it, each number ended up among those
+    /// a processor takes a hundred times as long for, and stayed there: every bone of everyone, every frame)</summary>
+    private static Matrix4x4 Eased(in Matrix4x4 was, in Matrix4x4 now, float share) {
+        ref readonly var a = ref Unsafe.As<Matrix4x4, Vector512<float>>(ref Unsafe.AsRef(in was));
+        ref readonly var b = ref Unsafe.As<Matrix4x4, Vector512<float>>(ref Unsafe.AsRef(in now));
+        return Vector512.LessThanOrEqualAll(Vector512.Abs(a - b), Vector512.Create(1e-7f)) ? now : Matrix4x4.Lerp(was, now, share);
     }
 
     /// <summary>Cancels Customize+'s turns on an arm (each bone's own, carried down the chain) - only its turns: its
