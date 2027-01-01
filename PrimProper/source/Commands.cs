@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 
 /// <summary>What's typed after /slappy, and whom it goes to.</summary>
 internal sealed class SlashCommands(SlashCommands.Windows windows, NamedCommands namedCommands, SwitchCommands switchCommands, InteractionStop interactionStop,
-    CharacterStatus characterStatus, QuickBar quickBar, Phone phone, PhoneSnap phoneSnap, Signs signs, Fight fight, Tumbling tumbling, Throwing throwing, Tipsiness tipsiness, GameHub games, Carrying carrying, HeldHands heldHands) {
+    CharacterStatus characterStatus, QuickBar quickBar, Phone phone, PhoneSnap phoneSnap, Signs signs, Fight fight, Tumbling tumbling, Throwing throwing, Tipsiness tipsiness, GameHub games, Carrying carrying, HeldHands heldHands, Minions minions) {
     /// <summary>The windows they open.</summary>
     internal sealed record Windows(SettingsWindow Main, Window Options, Window Intro, Window Dangle, Window Faces, Window Signs, Window Props, Window Games, QuickBarWindow QuickBar);
 
@@ -58,6 +58,7 @@ internal sealed class SlashCommands(SlashCommands.Windows windows, NamedCommands
                 case Verb.Carry: carrying.Toggle(); return;
                 case Verb.Carries: carrying.ToggleWindow(); return;
                 case Verb.HoldHands: heldHands.Toggle(); return;
+                case Verb.Minion: minions.Command(rest); return;
                 case Verb.ChangePose: if(!carrying.NextWay() && !games.Around.SitsOtherwise()) Say($"[{PluginName}] /slappy cpose changes the way you carry someone, or sit at a game or on your furniture."); return;
                 case Verb.Settings: windows.Options.IsOpen = true; return;
                 case Verb.Intro: windows.Intro.IsOpen = true; return;

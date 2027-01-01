@@ -45,7 +45,7 @@ internal sealed class MainTiles {
     internal IReadOnlyList<Tile> Character { get; }
 
     internal MainTiles(Settings config, Fight fight, Phone phone, PhoneSnap phoneSnap, Window dangleWindow, Window idleFaceWindow, SignSelection signSelection,
-        Window signsWindow, Props props, Window rpWindow, CharacterStatus characterStatus, GameHub games, Carrying carrying, HeldHands heldHands) {
+        Window signsWindow, Props props, Window rpWindow, CharacterStatus characterStatus, GameHub games, Carrying carrying, HeldHands heldHands, Minions minions) {
         tiles = [
             new(Group.Fun, "games", FontAwesomeIcon.Gamepad, "Games", Verb.Games, null,
                 () => games.GamesAny, games.Window.Toggle,
@@ -62,6 +62,10 @@ internal sealed class MainTiles {
                 () => carrying.Ones.Count > 0 || carrying.CarriedBy != 0, () => carrying.Toggle(),
                 "Pick up your target. They're asked first. Click again on them to put them down, or to get down yourself. (/slappy carry)", OnTarget: true,
                 State: on => (carrying.Waiting, !on)) { Says = carrying.Who },
+            new(Group.Fun, "minion", FontAwesomeIcon.Paw, "Minion", Verb.Minion, null,
+                () => minions.Holding, minions.Toggle,
+                "Pick up your minion, in your arms or on your head. Click again to put it down. (/slappy minion, then arms, head, throw or down)") {
+                Other = minions.Aim, OtherName = () => minions.Holding ? "Throw" : null, Says = minions.Who },
             new(Group.Fun, "phone", FontAwesomeIcon.MobileAlt, "Phone", Verb.Phone, null,
                 () => phone.IsOut, phone.Toggle,
                 "Hold a phone for selfies, back-camera shots, or watching yourself hold it. (/slappy phone)") {
@@ -703,7 +707,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
 }
 
 /// <summary>What's on now: a fight, the phone, props, loose limbs.</summary>
-internal sealed class RightNow(Settings config, HandModes handModes, Fight fight, PropDoings propDoings, Phone phone, Carrying carrying, HeldHands heldHands) {
+internal sealed class RightNow(Settings config, HandModes handModes, Fight fight, PropDoings propDoings, Phone phone, Carrying carrying, HeldHands heldHands, Minions minions) {
     internal readonly record struct Row(string What, string Rest, string? EndId = null, string EndTip = "Stop");
     internal readonly record struct Summary(bool Active, bool Changed);
 
@@ -719,6 +723,10 @@ internal sealed class RightNow(Settings config, HandModes handModes, Fight fight
         }
         if(carrying.Who() is { } carry) {
             if(show(new(carrying.CarriedBy != 0 ? "Carried" : "Carrying", carry, "carrynow", carrying.CarriedBy != 0 ? "Get down" : "Put down"))) { if(carrying.CarriedBy != 0) carrying.GetDown(); else carrying.StopAll("everyone put down."); }
+            active = true;
+        }
+        if(minions.Who() is { } minion) {
+            if(show(new("Minion", minion, "minionnow", "Put down"))) minions.PutDown();
             active = true;
         }
         if(phone.IsOut) {

@@ -47,6 +47,9 @@ internal static class PresenceGame {
     /// <summary>The same of a character: somebody with a mode, animations, a mount.</summary>
     internal static unsafe CharacterStruct* CharacterAt(nint address, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") => Presence.Has(address, reader) ? (CharacterStruct*)address : null;
 
+    /// <summary>Where the game has them: only for who's there.</summary>
+    internal static unsafe Vector3 ActorAt(nint actor) => (Vector3)((GameObjectStruct*)actor)->Position;
+
     /// <summary>A player on a mount.</summary>
     internal static unsafe bool Mounted(nint actor) {
         if(actor == 0) return false;

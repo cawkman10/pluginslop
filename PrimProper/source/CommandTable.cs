@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 internal static class CommandTable {
     internal enum Verb {
         Caffeine, Debug, Mark, Enable, Stop, Dangle, Faces, Signs, Status, StatusName, Props, Games, Bar, BarSettings, Photo, SignsOff, Face, Sign, Emote,
-        Fight, Drop, Throw, Phone, ChangePose, Settings, Intro, Window, Carry, Carries, HoldHands,
+        Fight, Drop, Throw, Phone, ChangePose, Settings, Intro, Window, Carry, Carries, HoldHands, Minion,
     }
 
     private enum Form { Whole, Optional, Required, Prefix }
@@ -42,6 +42,7 @@ internal static class CommandTable {
         new(Verb.Carries, ["carries", "carrying"]),
         new(Verb.Carry, ["carry", "pick up", "pickup"]),
         new(Verb.HoldHands, ["hold hands", "holdhands", "hand"]),
+        new(Verb.Minion, ["minion"], Form.Optional),
         new(Verb.Settings, ["settings", "config"]),
         new(Verb.Intro, ["intro", "introduction"]),
         new(Verb.Window, [""]),

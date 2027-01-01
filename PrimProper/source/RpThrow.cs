@@ -128,7 +128,7 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
     }
 
     /// <summary>A ring on whatever's there, flat on it; glass: cracks in it.</summary>
-    private static void RpLandMark(ImDrawListPtr draw, Vector3 at, Vector3 up, bool fits, bool breaks, float big) {
+    internal static void RpLandMark(ImDrawListPtr draw, Vector3 at, Vector3 up, bool fits, bool breaks, float big) {
         Vector3 u = SafeNormal(Vector3.Cross(up, MathF.Abs(up.Y) < .9f ? Vector3.UnitY : Vector3.UnitX), Vector3.UnitX), w = Vector3.Cross(up, u); var o = at + up * .012f; var r = Math.Clamp(big * 1.15f, .10f, .24f);
         uint ink = fits ? 0xFF66CCFFu : 0xFF6A6AFFu, dark = 0x90000000u;
         for(var ring = 0; ring < 2; ring++) {

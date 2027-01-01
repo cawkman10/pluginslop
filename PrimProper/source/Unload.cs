@@ -38,7 +38,7 @@ public sealed partial class Plugin {
 
         // ---- everyone and everything let go of (the pairs told)
         new("let go", () => letGo.Now(why == LoggedOut ? "logged out" : "plugin turned off"), TurnedOff, LoggedOut),
-        new("walking together", () => { leading.Clear(); following.Stop(); heldHands.Clear(); carrying.Clear(); }, Unloaded, TurnedOff, LoggedOut),   // (everybody drawn where they stand, your keys yours)
+        new("walking together", () => { leading.Clear(); following.Stop(); heldHands.Clear(); carrying.Clear(); minions.Clear(); }, Unloaded, TurnedOff, LoggedOut),   // (everybody drawn where they stand, your keys yours)
         new("consents", () => { consents.ConsentsForget(); refusals.Clear(); }, Unloaded, TurnedOff, LoggedOut),   // (every "once", and what's kept of it: ConsentRules.cs)
         new("games", games.Off, Unloaded, TurnedOff, LoggedOut),   // (before the props go: everybody up, the cameras and the game's bars back - GameHub.cs)
         new("seat emotes", games.Around.Seats.Emotes.Dispose, Unloaded),

@@ -1,7 +1,7 @@
 # Prim & Proper
 
-A safe-for-work fork of [Slappy & Grabby](https://github.com/CandyAppleUwU/SlappyGrabby) 0.2.83: games, phone, dangling, faces, hand signs, RP props,
-statuses, holding hands and carrying (pairs only), and slapping and grabbing that stays off the chest and hips. It syncs with people who use the original, over the original's server.
+A safe-for-work fork of [Slappy & Grabby](https://github.com/CandyAppleUwU/SlappyGrabby) 0.2.93: games, phone, dangling, faces, hand signs, RP props,
+statuses, holding hands and carrying (pairs only), holding and throwing your minion, and slapping and grabbing that stays off the chest and hips. It syncs with people who use the original, over the original's server.
 
 Changed from the original between 31 December 2026 and 1 January 2027: the 18+ features, kissing, hugging, leashes and statistics were cut out (requests for
 them are declined), hands on people were rewritten so they never go on the bust, pelvis or thighs, the windows were redrawn, settings are copied over from the original on the first start (and again with a button), and frame times and memory use were brought

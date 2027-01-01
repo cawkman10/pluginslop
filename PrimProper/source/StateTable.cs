@@ -33,6 +33,7 @@ public sealed partial class Plugin {
         new("legs", legHandles.LegsState),
         new("idle face", () => IdleFaceState(mainConfig, phone.IsOut, heldFaces.Mine != 0)),
         new("games", () => games.Say()),
+        new("minion", minions.State),
     ], json => serverLink.TrySendState(json), pairEmotes.DuoStamp, propWords.RpTellSome);
 
     private StateIn MakeStateIn() => new([
@@ -65,5 +66,6 @@ public sealed partial class Plugin {
         new("lean", static (r, d) => r.Grabs.Lean = ReadLean(d)),
         new("fight", fight.ReceiveFight),
         new("games", GameHub.Hear),
+        new("minion", Minions.Receive),
     ]);
 }

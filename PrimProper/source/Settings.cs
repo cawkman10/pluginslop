@@ -26,6 +26,8 @@ public sealed class Settings : IPluginConfiguration {
     // what someone you haven't set anything for starts with (the cog's Consent tab): asked each time unless ticked - grabs and slaps shown unless unticked
     public bool DefHandsOk, DefLeashOk, DefCarryOk, DefKissOk, DefUndressOk, DefDpsOk;
     public bool DefTouchOk = true;
+    public int MinionWay;                       // (your minion: 0 in your arms, 1 on your head. Minions.cs)
+    public float MinionUp, MinionOut, MinionTurn;   // (...moved and turned from there: metres, radians)
     public bool WalkWhenHolding = true;         // (hand in hand, or carrying somebody: at a walk)
     public bool? DefThrowOk, DefFluidsOk;     // (thrown items, 18+ fluids - null: as Touch, which was all three once. Put in as it loads: ConsentRules.cs)
     internal bool DefThrows { get => DefThrowOk ?? DefTouchOk; set => DefThrowOk = value; }
@@ -61,7 +63,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool RpShare = true;                   // (what you put down: your pairs may take it up)
     public int RpPoolEye;                         // (pool: 1 along the cue, 2 from above, 3 on the plan; 0, never picked: from above. PoolTablesPlay.cs)
     public bool RpPoolHides = true;               // (whoever isn't in the game and walks into the table: not seen. PoolTablesHide.cs)
-    public bool RpPoolWalks = true, RpPoolLeft;   // (...round the table to your shot by itself; left-handed)
+    public bool RpPoolWalks = true;               // (no longer used: you always walk to your shot)
+    public bool RpPoolLeft;                       // (...played left-handed)
     public System.Numerics.Vector2 RpPoolAt = new(-1, -1);
     public bool RpCardHosted, RpWheelHosted, RpCardEye, RpCardAbove, RpCardWalks = true, RpCardPlayers = true;   // (card tables: you deal at poker; through your own eyes; to your seat by itself)
     public float RpPoolSize = 1;                // (...a pool)

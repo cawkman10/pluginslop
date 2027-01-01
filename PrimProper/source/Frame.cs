@@ -21,14 +21,14 @@ public sealed partial class Plugin {
         var heldBar = new HeldWindows(() => 1ul << 32 | (uint)HashCode.Combine(quickBar.Draft != null, UiScale));
         Action rpProps = () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); propsFrame.Update(); };
         var held = new HeldStandIns();   // (whose phone or stick is in a hand this frame)
-        var quiet = new Quiet(config, pairs, phone, fight, leans, props, holds, crouching, tipsiness, pairEmotes, touches) { Together = () => heldHands.Any || carrying.Any || following.Together || leading.Any };
+        var quiet = new Quiet(config, pairs, phone, fight, leans, props, holds, crouching, tipsiness, pairEmotes, touches) { Together = () => heldHands.Any || carrying.Any || following.Together || leading.Any || minions.Any };
         // (what a part goes by to be left out while there's nothing for it to do: FrameSteps.cs, Quiet.cs)
-        Func<bool> never = () => quiet.Gpose, posing = () => Posing || quiet.Gpose, someProps = () => quiet.Props, someGames = () => quiet.Props || games.Owes.Any, somePhone = () => quiet.Phones || phoneBodies.Holders.Count > 0,
+        Func<bool> never = () => quiet.Gpose, posing = () => Posing || quiet.Gpose, someProps = () => quiet.Props, someGames = () => quiet.Props || games.Owes.Any || games.Around.Floors.Any, somePhone = () => quiet.Phones || phoneBodies.Holders.Count > 0,
             someBody = () => quiet.Bodies || standing.Any || passedOut.Any, someHands = () => quiet.Hands || quiet.Swings || interaction.OverlayUp || grabbing.AnySwung, someFight = () => quiet.Fights || consents.FightAsked;
         var phoneWas = true;
         // (each worked out some thirty times a second and carried on in between, but where something needs every frame: Between.cs)
         frames.Bones = new Between(() => !(quiet.Gpose || quiet.Fights || quiet.Hands || quiet.Moves || phone.IsOut || standing.Any || passedOut.Any || interaction.OverlayUp || handleGhost.Lit || HiddenHead.Any || quiet.Signs && pairEmotes.CurrentDuo != null || carrying.Any && !carrying.Steady ||
-            props.Games.Any() || games.HasYou || walker.HasYou && !(carrying.Any || heldHands.With.Count > 0) || standIns.Count > 0 || mouseOwner.Dragging != null || !config.Enabled), () => quiet.Dangles, () => touches.Any && !touches.Rests || carrying.Any && !carrying.Rests, looseModels.Shown, (what, ex) => Log.Error(ex, $"{PluginInfo.PluginName}: {what} failed - worked out in every frame from now on."));
+            props.Games.Any() || games.HasYou || games.Around.Floors.Any || walker.HasYou && !(carrying.Any || heldHands.With.Count > 0) || standIns.Count > 0 || mouseOwner.Dragging != null || !config.Enabled), () => quiet.Dangles, () => touches.Any && !touches.Rests || carrying.Any && !carrying.Rests, looseModels.Shown, (what, ex) => Log.Error(ex, $"{PluginInfo.PluginName}: {what} failed - worked out in every frame from now on."));
         frames.Calm = () => quiet.All && !quiet.Walks && !faces.Any && !signs.Any && !standing.Any && !passedOut.Any && !walker.HasYou && !games.HasYou && !interaction.OverlayUp && !handleGhost.Lit && !mouseOwner.KeepsClicks && !mouseOwner.BlocksGrab && mouseOwner.Dragging == null &&
             !HiddenHead.Any && !soundPlayer.Any && standIns.Count == 0 && !heldFaces.Any && keys.Capturing == 0 && !consents.FightAsked && !phoneWas && config.IdleFace == 0 && signSelection.Mine.Kind == Gesture.None;
         frames.Around = play => {
@@ -38,6 +38,7 @@ public sealed partial class Plugin {
             looseModels.LooseUnposed();
             propsFrame.InBetween();
             if(drool.Any) drool.Step();
+            if(minions.Any) minions.Place();
         };
         var doings = new Doings(names, holds, phone, fight, pairs.All);
         return new FrameLists(
@@ -85,6 +86,7 @@ public sealed partial class Plugin {
                 new("limits", armsHeldBack.Apply, busy: posing),
                 new("hit by something", staggers.Apply, busy: () => staggers.Any),
                 new("tipsy late", standing.PoseLate, busy: someBody),
+                new("minion: hands", minions.Hands, minions.Clear, busy: () => minions.Any),
                 new("hands on people", touches.Place, touches.Clear, busy: () => touches.Any),   // (before the arms: where on them, as they're posed by now)
                 new("rp props: pose", propsFrame.Pose),
                 new("free elbows seen", () => grabbing.SeeFreeElbows(ownActors.HandsShown, interaction.OverlayUp), busy: someHands),
@@ -95,6 +97,7 @@ public sealed partial class Plugin {
                 new("throats", propFaces.Throats, busy: someProps),
                 new("legs: who to measure", legMeasures.Find, busy: posing),
                 new("weapons follow", weaponFollow.Follow),  // (last: the hands, the back, the hips as they've ended up)
+                new("minion", minions.Place, minions.Clear, busy: () => minions.Any),   // (after the head and the arms: on them as they've ended up)
                 new("games: nothing in hand", games.HideHeld, busy: someGames),
                 new("loose models unposed", looseModels.LooseUnposed, busy: someProps),   // (what nobody's put anywhere this frame: not seen - LooseModels.cs)
                 new("first person head", povHead.Apply, busy: () => HiddenHead.Any || config.PovHead || quiet.Props),      // (a test: your head shrunk in first person - last, after everything that poses it)
@@ -156,6 +159,8 @@ public sealed partial class Plugin {
                 new("rp props", FrameTime.WithBones(rpProps), props.Clear, busy: someProps),
                 new("rp tumble", FrameTime.WithBones(throwing.UpdateRpTumble), throwing.RpTumbleClear, busy: () => quiet.Props || throwing.Any),   // (on its own: one bad throw doesn't take everybody's props)
                 new("leans and tipsy", () => { touches.Update(); leanFrame.UpdateLeans(games.Around.HasYou); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); }, () => { leans.Clear(); touches.Clear(); tipsiness.Forget(); standing.Clear(); }, busy: someBody),
+                new("minions", minions.Update, minions.Clear, busy: () => quiet.Walks || minions.Any),
+                new("minion aimed", () => minions.Aims(mouseOwner), busy: () => minions.Aiming) { Always = true },
                 new("carry", carrying.Update, carrying.Clear, busy: () => quiet.Walks || carrying.Any),
                 new("holding hands", heldHands.Update, heldHands.Clear, busy: () => quiet.Walks || heldHands.Any),
                 new("leading", () => leading.Update(lastDt), leading.Clear, busy: () => quiet.Walks || leading.Any) { Always = true },

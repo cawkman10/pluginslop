@@ -43,7 +43,7 @@ internal sealed class Quiet(Settings config, Pairs pairs, Phone phone, Fight fig
             held |= Held(r.Hands);
             swings |= r.Grabs.FreeSwing[0] != 0 || r.Grabs.FreeSwing[1] != 0;
             theirs |= r.Props.RpProps.Count > 0;
-            walks |= r.Carry.Carries.Count > 0 || r.Hand.Any || r.Hand.AsksMe || r.Walk.Lead != null;
+            walks |= r.Minion.On || r.Carry.Carries.Count > 0 || r.Hand.Any || r.Hand.AsksMe || r.Walk.Lead != null;
             touched |= r.Grabs.Touch[0] != null || r.Grabs.Touch[1] != null;
             bodies |= r.Standing.Leans is { Length: > 0 } || r.Standing.Stance != null || r.Standing.Legs != null || r.Drink.Drunk > 0 || r.Drink.High > 0 || r.Drink.Wired > 0 ||
                 r.PassingOut.Out != null || r.PassingOut.OutShown != null || r.Crouching.Crouch > 0;

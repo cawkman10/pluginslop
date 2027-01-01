@@ -135,6 +135,7 @@ public sealed partial class Plugin : IDisposable {
     private readonly CarryPoser carryPoser;
     private readonly Carrying carrying;
     private readonly CarryWindow carryWindow;
+    private readonly Minions minions;
     private readonly WeaponFollow weaponFollow;
     private readonly PropFaces propFaces;
     private readonly HeldFaces heldFaces;
@@ -465,6 +466,8 @@ public sealed partial class Plugin : IDisposable {
         (touches.Joins, touches.JoinsSaid) = (heldHands.Place, heldHands.Said);
         touches.Taken = (who, side) => scene.Carries.Takes(who, side);
         consents.HandsNotNow = () => scene.Carries.Count > 0 && SelfActor() is { } me && scene.CarryMoved(me.Address);
+        minions = new Minions(mainConfig, pairs, touches, props, propDoings.FreeHand, side => phone.IsOut && phone.HandSide == side, map, Save);
+        windows.AddWindow(minions.Shows(new MinionWindow(mainConfig, minions, Save)));
         leading = new Leading(mainConfig, pairs, heldHands, carrying);
         touchPicker = new TouchPicker(mainConfig, touches, propDoings, handModes, skinNow, who => pairRoster.IsPair(who) || devKey.StrangersTest || localOne(who), () => UiScale);
         leanAgain = new LeanAgain(leans, props, holds, propHands, propDoings, standing, phone);
@@ -504,9 +507,9 @@ public sealed partial class Plugin : IDisposable {
         // ---- the windows, and the commands behind them
         var bindings = new KeyBindings(mainConfig, keys, Save);
         // (each window samples the same buttons at its own pace)
-        MainTiles MakeTiles() => new(mainConfig, fight, phone, phoneSnap, dangleWindow!, faceWindow!, signSelection, signsWindow!, props, rpWindow, characterStatus!, games!, carrying, heldHands);
+        MainTiles MakeTiles() => new(mainConfig, fight, phone, phoneSnap, dangleWindow!, faceWindow!, signSelection, signsWindow!, props, rpWindow, characterStatus!, games!, carrying, heldHands, minions);
         // (registered first, before the windows its buttons open)
-        var mainPanel = new Lazy<MainPanel>(() => new(mainConfig, bindings, MakeTiles(), new RightNow(mainConfig, handModes, fight, propDoings, phone, carrying, heldHands), interactionStop!, Ghosts, introWindow!, optionsWindow!,
+        var mainPanel = new Lazy<MainPanel>(() => new(mainConfig, bindings, MakeTiles(), new RightNow(mainConfig, handModes, fight, propDoings, phone, carrying, heldHands, minions), interactionStop!, Ghosts, introWindow!, optionsWindow!,
             quickBarWindow!, quickBar!, pairListView!, syncToolbar!, pairs.All, onlineCount!, serverLink!, Save));
         windows.AddWindow(settingsWindow = new SettingsWindow(mainPanel, () => frames.Lists?.Resting, () => renderOrder.Problem));
         var pairMenu = new PairSettingsMenu(mainConfig, pairList, pairSounds, consents, (ref Settings.EmotePolicy policy, float width) => optionsWindow!.EmoteSwitch(ref policy, width, true));
@@ -522,6 +525,7 @@ public sealed partial class Plugin : IDisposable {
         letGo.Add("hands on people", touches.LetGo);
         letGo.Add("holding hands", heldHands.LetGo);
         letGo.Add("carrying", carrying.LetGo);
+        letGo.Add("your minion", minions.PutDown);
         letGo.Add("a grab", grabbing.EndGrab);
         letGo.Add("elbows swung by hand", grabbing.FreeElbowsLetGo);   // (back to the animation's)
 
@@ -611,7 +615,7 @@ public sealed partial class Plugin : IDisposable {
         frameStart = new FrameStart(mainConfig, mouseOwner, perf, keys, phone, settingsWindow, optionsWindow, introWindow, new HiddenLooks(mainConfig, overlay, pairs));
 
         slashCommands = new SlashCommands(new(settingsWindow, optionsWindow, introWindow, dangleWindow, faceWindow, signsWindow, rpWindow, games.Window, quickBarWindow),
-            namedCommands, switchCommands, interactionStop, characterStatus, quickBar, phone, phoneSnap, signs, fight, tumbling, throwing, tipsiness, games, carrying, heldHands);
+            namedCommands, switchCommands, interactionStop, characterStatus, quickBar, phone, phoneSnap, signs, fight, tumbling, throwing, tipsiness, games, carrying, heldHands, minions);
         endings = new Endings(Stops);
 
         // ---- told by the game, Dalamud and each other from here on
