@@ -24,7 +24,21 @@ internal sealed class MinionWindow(Settings config, Minions minions, Action save
         if(PanelSlider("Height", ref up, -most, most, 0, "%.0f cm", null, wide, ref set)) config.MinionUp = up / 100;
         if(PanelSlider("Forward", ref out_, -most, most, 0, "%.0f cm", null, wide, ref set)) config.MinionOut = out_ / 100;
         if(PanelSlider("Turn", ref turn, -180, 180, 0, "%.0f°", null, wide, ref set)) config.MinionTurn = turn * MathF.PI / 180;
+        if(config.MinionWay == Minions.Arms) {
+            Hand("Left hand", ref config.MinionLeftUp, ref config.MinionLeftSide, wide, ref set);
+            Hand("Right hand", ref config.MinionRightUp, ref config.MinionRightSide, wide, ref set);
+        }
         if(set) save();
-        ImGui.TextDisabled("Pairs need Prim & Proper to see it.");
+        ImGui.TextDisabled("Pairs on Slappy only see your arms move.");
+    }
+
+    private static void Hand(string which, ref float up, ref float side, float wide, ref bool set) {
+        ImGui.Spacing();
+        ImGui.TextDisabled(which);
+        ImGui.PushID(which);
+        float high = up * 100, out_ = side * 100, most = Minions.HandMost * 100;
+        if(PanelSlider("Height", ref high, -most, most, 0, "%.0f cm", null, wide, ref set)) up = high / 100;
+        if(PanelSlider("Outward", ref out_, -most, most, 0, "%.0f cm", "Away from the minion, or further in under it.", wide, ref set)) side = out_ / 100;
+        ImGui.PopID();
     }
 }

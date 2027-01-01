@@ -28,6 +28,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool DefTouchOk = true;
     public int MinionWay;                       // (your minion: 0 in your arms, 1 on your head. Minions.cs)
     public float MinionUp, MinionOut, MinionTurn;   // (...moved and turned from there: metres, radians)
+    public float MinionLeftUp, MinionLeftSide, MinionRightUp, MinionRightSide;   // (...and each hand on it: metres up, out to its own side)
     public bool WalkWhenHolding = true;         // (hand in hand, or carrying somebody: at a walk)
     public bool? DefThrowOk, DefFluidsOk;     // (thrown items, 18+ fluids - null: as Touch, which was all three once. Put in as it loads: ConsentRules.cs)
     internal bool DefThrows { get => DefThrowOk ?? DefTouchOk; set => DefThrowOk = value; }

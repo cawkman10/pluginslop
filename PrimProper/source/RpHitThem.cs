@@ -30,7 +30,7 @@ internal sealed partial class Throwing {
     }
 
     /// <summary>The first of them a line comes to.</summary>
-    private static (Vector3 At, Vector3 Normal, Vector3 Inside)? RpOnParts(Tumble.Leg[] parts, Vector3 from, Vector3 way, float far) {
+    internal static (Vector3 At, Vector3 Normal, Vector3 Inside)? RpOnParts(Tumble.Leg[] parts, Vector3 from, Vector3 way, float far) {
         for(var s = 0f; s <= far; s += .02f) {
             var p = from + way * s;
             foreach(var part in parts) {
@@ -57,6 +57,10 @@ internal sealed partial class Throwing {
         }
         return best;
     }
+
+    /// <summary>(A minion that's aimed: Minions.cs) whoever's under the mouse and may be hit, and where on them.</summary>
+    internal (nint Hit, Vector3 At) PersonUnder(nint me, Vector3 eye, Vector3 way, float far) => RpPersonUnder(me, eye, way, far) is var (hit, at, _) ? (hit, at) : default;
+    internal string NameOf(nint who) => propSharing.RpFirstName(who);
 
     /// <summary>(On its way out of the hand) they may be walking: after them.</summary>
     private void RpFollowThem(RpSwing s, float dt) {
@@ -95,7 +99,7 @@ internal sealed partial class Tumbling {
     }
 
     /// <summary>It's hit them: knocked back the way it was going. The harder and the heavier, the further.</summary>
-    private unsafe void RpStruck(nint who, TumbleRun.Met how, float mass) {
+    internal unsafe void RpStruck(nint who, TumbleRun.Met how, float mass) {
         if(who == 0 || !ObjectAlive(who) || PassedOut.Is(who) || !Root(who, out var at, out _, out var scale)) return;
         if(staggers.Recently(who)) return;
         var away = SafeNormal(how.Speed with { Y = 0 }, Vector3.UnitZ);

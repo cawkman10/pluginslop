@@ -466,7 +466,8 @@ public sealed partial class Plugin : IDisposable {
         (touches.Joins, touches.JoinsSaid) = (heldHands.Place, heldHands.Said);
         touches.Taken = (who, side) => scene.Carries.Takes(who, side);
         consents.HandsNotNow = () => scene.Carries.Count > 0 && SelfActor() is { } me && scene.CarryMoved(me.Address);
-        minions = new Minions(mainConfig, pairs, touches, props, propDoings.FreeHand, side => phone.IsOut && phone.HandSide == side, map, Save);
+        minions = new Minions(mainConfig, pairs, touches, props, propDoings.FreeHand, side => phone.IsOut && phone.HandSide == side, map, Save, throwing, tumbling, consents,
+            me => leans.ArmsOf(me) != 0, me => standing!.Stays(me));
         windows.AddWindow(minions.Shows(new MinionWindow(mainConfig, minions, Save)));
         leading = new Leading(mainConfig, pairs, heldHands, carrying);
         touchPicker = new TouchPicker(mainConfig, touches, propDoings, handModes, skinNow, who => pairRoster.IsPair(who) || devKey.StrangersTest || localOne(who), () => UiScale);
