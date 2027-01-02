@@ -6,6 +6,22 @@ An unofficial version of [Customize+](https://github.com/Aether-Tools/CustomizeP
 * Only one of the two can be active at a time, and both install into the same folder. Delete Customize+ in the plugin installer first, settings and profiles stay.
 * It is listed as "Customize+" in the plugin installer, because Brio looks for exactly that name.
 
+## Performance
+**93 to 99% less CPU time than Customize+ 2.2.1.3.** Average per frame:
+
+| | Customize+ | FasterC+ | Saved |
+|---|---|---|---|
+| Alone | 0.038 ms | 0.001 ms | 97% |
+| Town with 100 people | 0.139 ms | 0.002 ms | 99% |
+| 40 synced people | 1.362 ms | 0.039 ms | 97% |
+| 40 synced people, heavy profiles | 2.417 ms | 0.152 ms | 94% |
+| Same, with moved root positions | 2.606 ms | 0.184 ms | 93% |
+
+The bones end up in the same place. It just doesn't look up everybody's profile again every frame to check if it's still the same one. It was.
+
+Timed outside the game on one PC, so yours will differ.
+
+## Changes
 What was changed (the original is licensed under Apache 2.0, see LICENSE.md):
 * `CustomizePlus/Armatures`: edited bones are collected once per armature (`Runtime/BonePlan.cs`) and written directly into the pose (`Runtime/PoseWriter.cs`). Everybody is only looked at again after objects, profiles or templates changed, or four times a second to be safe.
 * `CustomizePlus/Profiles/ProfileManager.Lookup.cs`: profiles are found by name instead of by looking through all of them.

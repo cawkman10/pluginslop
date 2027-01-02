@@ -1,8 +1,8 @@
 {
 	"Author": "cawkman10 (original by Risa and contributors)",
 	"Name": "Customize+",
-	"Punchline": "FasterC+: Customize+, but a lot lighter on your frame rate.",
-	"Description": "This is FasterC+, an unofficial Customize+. Everything the original does for a tiny part of the frame time. Uses your existing Customize+ profiles and templates, syncs the same way, and people on the original see you the same as before.\n\nDelete the original first, they can't both run. Your profiles and settings stay. It's listed as Customize+ because Brio looks for that name.\n\nDon't bug the Customize+ devs about it.",
+	"Punchline": "FasterC+: Customize+ with 93 to 99% less CPU time. Same features, same sync.",
+	"Description": "This is FasterC+, an unofficial Customize+. Same features, 93 to 99% less CPU time.\n\nPERFORMANCE, per frame:\n- 40 synced people around you: 1.36 ms > 0.04 ms (97% less)\n- Same, with really heavy profiles: 2.42 ms > 0.15 ms (94% less)\n- A town with 100 people: 0.14 ms > 0.002 ms (99% less)\nAt 144 fps, that first one was a fifth of your whole frame. For bone sliders.\n\nUses your existing Customize+ profiles and templates, syncs the same way, and people on the original see you the same as before.\n\nDelete the original first, they can't both run. Your profiles and settings stay. It's listed as Customize+ because Brio looks for that name.\n\nDon't bug the Customize+ devs about it. Timed outside the game on my PC, yours will differ.",
 	"InternalName": "CustomizePlus",
 	"ApplicableVersion": "any",
 	"AssemblyVersion": "2.2.1.1005",

@@ -2,8 +2,8 @@
   "Author": "cawkman10 (original by CandyApple, AdysonLN, link-0402)",
   "Name": "Prim & Proper",
   "InternalName": "PrimProper",
-  "Punchline": "Slappy & Grabby, but SFW. Still syncs with it.",
-  "Description": "Slappy & Grabby without the 18+ stuff. Games, phone, dangling, faces, hand signs, props, statuses, and slapping and grabbing that stays off the chest and hips.\n\nStill syncs with people on the original, and copies your settings and pairs over the first time. Turn Slappy & Grabby off first, only one can run.\n\n/proper to open, /slappy works too.\n\nUnofficial, so don't bug the Slappy devs about it.",
+  "Punchline": "Slappy & Grabby, but SFW and with 71 to 93% less CPU time. Still syncs with it.",
+  "Description": "Slappy & Grabby without the 18+ stuff, or most of the CPU time. Games, phone, dangling, faces, hand signs, props, statuses, holding hands and carrying with pairs, holding your minion, and slapping and grabbing that stays off the chest and hips.\n\nPERFORMANCE: 71 to 93% less CPU time than Slappy & Grabby, depending on what's going on.\n- Standing around doing nothing: 0.32 ms > 0.03 ms a frame (92% less)\n- 8 pairs with props out: 2.30 ms > 0.42 ms (82% less)\n- Being carried by a pair: 0.59 ms > 0.09 ms (85% less)\nSome of that is the 18+ stuff being gone. The rest is not redoing everything every single frame, which turns out to be optional.\n\nStill syncs with people on the original, and copies your settings and pairs over the first time. Turn Slappy & Grabby off first, only one can run.\n\n/proper to open, /slappy works too.\n\nUnofficial, so don't bug the Slappy devs about it. Timed against Slappy 0.2.56 and 0.2.83, outside the game on my PC, yours will differ.",
   "ApplicableVersion": "any",
   "Tags": [
     "rp",
