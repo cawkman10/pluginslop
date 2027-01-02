@@ -93,7 +93,7 @@
     "Author": "cawkman10 (original by Risa and contributors)",
     "Name": "Customize+",
     "InternalName": "CustomizePlus",
-    "AssemblyVersion": "2.2.1.5",
+    "AssemblyVersion": "2.2.1.1005",
     "Description": "This is FasterC+, an unofficial Customize+. Everything the original does for a tiny part of the frame time. Uses your existing Customize+ profiles and templates, syncs the same way, and people on the original see you the same as before.\n\nDelete the original first, they can't both run. Your profiles and settings stay. It's listed as Customize+ because Brio looks for that name.\n\nDon't bug the Customize+ devs about it.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/cawkman10/pluginslop",
@@ -114,10 +114,10 @@
     "IconUrl": "https://raw.githubusercontent.com/cawkman10/pluginslop/main/icons/fastercplus.png",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://github.com/cawkman10/pluginslop/releases/download/FasterCPlus-2.2.1.5/CustomizePlus.zip",
-    "DownloadLinkUpdate": "https://github.com/cawkman10/pluginslop/releases/download/FasterCPlus-2.2.1.5/CustomizePlus.zip",
-    "DownloadLinkTesting": "https://github.com/cawkman10/pluginslop/releases/download/FasterCPlus-2.2.1.5/CustomizePlus.zip",
-    "LastUpdate": 1798918671,
+    "DownloadLinkInstall": "https://github.com/cawkman10/pluginslop/releases/download/FasterCPlus-2.2.1.1005/CustomizePlus.zip",
+    "DownloadLinkUpdate": "https://github.com/cawkman10/pluginslop/releases/download/FasterCPlus-2.2.1.1005/CustomizePlus.zip",
+    "DownloadLinkTesting": "https://github.com/cawkman10/pluginslop/releases/download/FasterCPlus-2.2.1.1005/CustomizePlus.zip",
+    "LastUpdate": 1798919021,
     "DownloadCount": 0
   }
 ]
