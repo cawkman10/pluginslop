@@ -1,0 +1,18 @@
+{
+	"Author": "cawkman10 (original by Risa and contributors)",
+	"Name": "FasterC+",
+	"Punchline": "Customize+, but a lot lighter on your frame rate.",
+	"Description": "Everything Customize+ does for a tiny part of the frame time. Uses your existing Customize+ profiles and templates, syncs the same way, and people on the original see you the same as before.\n\nDelete Customize+ first, they can't both run. Your profiles and settings stay. Brio doesn't recognise it yet, so its Customize+ options won't work.\n\nUnofficial, so don't bug the Customize+ devs about it.",
+	"InternalName": "CustomizePlus",
+	"ApplicableVersion": "any",
+	"AssemblyVersion": "2.2.1.4",
+	"RepoUrl": "https://github.com/cawkman10/pluginslop",
+	"Tags": [
+		"Anamnesis",
+		"Customization",
+		"Appearance",
+		"Character"
+	],
+	"ImageUrls": null,
+	"IconUrl": "https://raw.githubusercontent.com/Aether-Tools/CustomizePlus/main/Data/icon.png"
+}

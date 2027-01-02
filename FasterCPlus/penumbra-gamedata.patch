@@ -1,0 +1,229 @@
+diff --git a/Interop/ActorData.cs b/Interop/ActorData.cs
+index 7abeb58..1152e56 100644
+--- a/Interop/ActorData.cs
++++ b/Interop/ActorData.cs
+@@ -1,4 +1,5 @@
+ ﻿using Luna;
++using Penumbra.GameData.Actors;
+ 
+ namespace Penumbra.GameData.Interop;
+ 
+@@ -8,7 +9,12 @@ namespace Penumbra.GameData.Interop;
+ public readonly struct ActorData
+ {
+     public readonly List<Actor> Objects;
+-    public readonly string      Label;
++    /// <summary> Only created when somebody asks for it, since that is a rather expensive thing to do for each object. </summary>
++    public string Label
++        => _label ?? _identifier.ToString();
++
++    private readonly string?         _label;
++    private readonly ActorIdentifier _identifier;
+ 
+     public bool Valid
+         => Objects.Count > 0;
+@@ -16,7 +22,13 @@ public readonly struct ActorData
+     public ActorData(Actor actor, string label)
+     {
+         Objects = [actor];
+-        Label   = label;
++        _label  = label;
++    }
++
++    public ActorData(Actor actor, ActorIdentifier identifier)
++    {
++        Objects     = [actor];
++        _identifier = identifier;
+     }
+ 
+     public static readonly ActorData Invalid = new(false);
+@@ -24,7 +36,7 @@ public readonly struct ActorData
+     private ActorData(bool _)
+     {
+         Objects = [];
+-        Label   = string.Empty;
++        _label  = string.Empty;
+     }
+ 
+     public LazyString ToLazyString(string invalid)
+@@ -38,7 +50,7 @@ public readonly struct ActorData
+     private ActorData(List<Actor> objects, string label)
+     {
+         Objects = objects;
+-        Label   = label;
++        _label  = label;
+     }
+ 
+     public ActorData OnlyGPose()
+diff --git a/Interop/ActorObjectManager.cs b/Interop/ActorObjectManager.cs
+index 71a3514..e68e7fd 100644
+--- a/Interop/ActorObjectManager.cs
++++ b/Interop/ActorObjectManager.cs
+@@ -21,6 +21,28 @@ public unsafe class ActorObjectManager : IDisposable, IReadOnlyDictionary<ActorI
+     public ushort World     { get; private set; }
+ 
+     private bool _needsIdentifierUpdate = true;
++    private bool _hasSecondaryIdentifiers;
++    private int  _generation;
++
++    /// <summary> Changes whenever the known objects were collected again. Brings them up to date first. </summary>
++    public int Generation
++    {
++        get
++        {
++            Update();
++            return _generation;
++        }
++    }
++
++    /// <summary> The same as enumerating this object, but without allocating. </summary>
++    public Dictionary<ActorIdentifier, ActorData> All
++    {
++        get
++        {
++            Update();
++            return _identifiers;
++        }
++    }
+ 
+     private readonly Dictionary<ActorIdentifier, ActorData> _identifiers         = new(200);
+     private readonly Dictionary<ActorIdentifier, ActorData> _allWorldIdentifiers = new(200);
+@@ -88,20 +110,31 @@ public unsafe class ActorObjectManager : IDisposable, IReadOnlyDictionary<ActorI
+ 
+     /// <summary> Also handles All Worlds players and non-owned NPCs. </summary>
+     public bool ContainsKey(ActorIdentifier key)
+-        => Identifiers.ContainsKey(key) || _allWorldIdentifiers.ContainsKey(key) || _nonOwnedIdentifiers.ContainsKey(key);
++        => Identifiers.ContainsKey(key) || CanBeSecondary(key) && (_allWorldIdentifiers.ContainsKey(key) || _nonOwnedIdentifiers.ContainsKey(key));
++
++    /// <summary> Only identifiers for any world or for unowned NPCs are ever found in the additional dictionaries, which are not filled before they are needed. </summary>
++    private bool CanBeSecondary(ActorIdentifier key)
++    {
++        if (key.Type is not IdentifierType.Npc
++         && (key.Type is not (IdentifierType.Player or IdentifierType.Owned) || key.HomeWorld != ushort.MaxValue))
++            return false;
++
++        UpdateSecondary();
++        return true;
++    }
+ 
+     public bool TryGetValue(ActorIdentifier key, out ActorData value)
+         => Identifiers.TryGetValue(key, out value);
+ 
+     public bool TryGetValueAllWorld(ActorIdentifier key, out ActorData value)
+     {
+-        Update();
++        UpdateSecondary();
+         return _allWorldIdentifiers.TryGetValue(key, out value);
+     }
+ 
+     public bool TryGetValueNonOwned(ActorIdentifier key, out ActorData value)
+     {
+-        Update();
++        UpdateSecondary();
+         return _nonOwnedIdentifiers.TryGetValue(key, out value);
+     }
+ 
+@@ -137,7 +170,9 @@ public unsafe class ActorObjectManager : IDisposable, IReadOnlyDictionary<ActorI
+         if (!_needsIdentifierUpdate)
+             return;
+ 
+-        _needsIdentifierUpdate = false;
++        _needsIdentifierUpdate   = false;
++        _hasSecondaryIdentifiers = false;
++        ++_generation;
+ 
+         World = (ushort)(Player.Valid ? Player.HomeWorld : 0);
+         _identifiers.Clear();
+@@ -148,11 +183,8 @@ public unsafe class ActorObjectManager : IDisposable, IReadOnlyDictionary<ActorI
+         if (IsInLobby)
+             return;
+ 
+-        foreach (var actor in Objects.BattleNpcs.Concat(Objects.CutsceneCharacters))
+-        {
+-            if (actor.Identifier(Actors, out var identifier))
+-                HandleIdentifier(identifier, actor);
+-        }
++        AddAll(Objects.BattleNpcs);
++        AddAll(Objects.CutsceneCharacters);
+ 
+         AddSpecial(ScreenActor.CharacterScreen, "Character Screen Actor");
+         AddSpecial(ScreenActor.ExamineScreen,   "Examine Screen Actor");
+@@ -163,14 +195,21 @@ public unsafe class ActorObjectManager : IDisposable, IReadOnlyDictionary<ActorI
+         AddSpecial(ScreenActor.Card7,           "Card Actor 7");
+         AddSpecial(ScreenActor.Card8,           "Card Actor 8");
+ 
+-        foreach (var actor in Objects.EventNpcs)
+-        {
+-            if (actor.Identifier(Actors, out var identifier))
+-                HandleIdentifier(identifier, actor);
+-        }
++        AddAll(Objects.EventNpcs);
+ 
+         return;
+ 
++        void AddAll(IReadOnlyList<Actor> actors)
++        {
++            var count = actors.Count;
++            for (var i = 0; i < count; ++i)
++            {
++                var actor = actors[i];
++                if (actor.Identifier(Actors, out var identifier))
++                    HandleIdentifier(identifier, actor);
++            }
++        }
++
+         void AddSpecial(ScreenActor idx, string label)
+         {
+             var actor = Objects[(int)idx];
+@@ -189,14 +228,32 @@ public unsafe class ActorObjectManager : IDisposable, IReadOnlyDictionary<ActorI
+ 
+         if (!_identifiers.TryGetValue(identifier, out var data))
+         {
+-            data                     = new ActorData(character, identifier.ToString());
++            data                     = new ActorData(character, identifier);
+             _identifiers[identifier] = data;
+         }
+         else
+         {
+             data.Objects.Add(character);
+         }
++    }
++
++    /// <summary> Fill the additional dictionaries in the order the objects were found in. </summary>
++    private void UpdateSecondary()
++    {
++        Update();
++        if (_hasSecondaryIdentifiers)
++            return;
+ 
++        _hasSecondaryIdentifiers = true;
++        foreach (var (identifier, data) in _identifiers)
++        {
++            foreach (var actor in data.Objects)
++                HandleSecondaryIdentifier(identifier, actor);
++        }
++    }
++
++    private void HandleSecondaryIdentifier(ActorIdentifier identifier, Actor character)
++    {
+         if (identifier.Type is IdentifierType.Player or IdentifierType.Owned)
+         {
+             var allWorld = Actors.CreateIndividualUnchecked(identifier.Type, identifier.PlayerName, ushort.MaxValue,
+@@ -205,7 +262,7 @@ public unsafe class ActorObjectManager : IDisposable, IReadOnlyDictionary<ActorI
+ 
+             if (!_allWorldIdentifiers.TryGetValue(allWorld, out var allWorldData))
+             {
+-                allWorldData                   = new ActorData(character, allWorld.ToString());
++                allWorldData                   = new ActorData(character, allWorld);
+                 _allWorldIdentifiers[allWorld] = allWorldData;
+             }
+             else
+@@ -219,7 +276,7 @@ public unsafe class ActorObjectManager : IDisposable, IReadOnlyDictionary<ActorI
+             var nonOwned = Actors.CreateNpc(identifier.Kind, identifier.DataId);
+             if (!_nonOwnedIdentifiers.TryGetValue(nonOwned, out var nonOwnedData))
+             {
+-                nonOwnedData                   = new ActorData(character, nonOwned.ToString());
++                nonOwnedData                   = new ActorData(character, nonOwned);
+                 _nonOwnedIdentifiers[nonOwned] = nonOwnedData;
+             }
+             else
