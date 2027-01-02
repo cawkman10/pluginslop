@@ -4,7 +4,9 @@ using CustomizePlus.Configuration.Data;
 using CustomizePlus.Core;
 using CustomizePlus.Core.Helpers;
 using CustomizePlus.Core.Services;
+using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
 using ECommonsLite;
 using Penumbra.GameData.Actors;
 
@@ -17,12 +19,27 @@ public sealed class CustomizePlus : IDalamudPlugin
     public static readonly MainLogger Logger = new("CustomizePlus"); //for loggin in static classes/methods
     public static MessageService Messager { get; private set; } = null!;
 
-    public CustomizePlus(IDalamudPluginInterface pluginInterface)
+    public CustomizePlus(IDalamudPluginInterface pluginInterface, INotificationManager notificationManager, IChatGui chatGui)
     {
         //both would change the same bones and answer the same requests from other plugins
         //this plugin itself does not count as loaded before its constructor is done
         if (pluginInterface.InstalledPlugins.Any(x => x.InternalName == pluginInterface.InternalName && x.IsLoaded))
-            throw new InvalidOperationException("The original Customize+ is still running. Turn it off before using FasterC+, they can't both be active.");
+        {
+            const string message = "The original Customize+ is still on, so FasterC+ didn't start. Delete the original in the plugin installer, then turn FasterC+ on. Your profiles and settings stay.";
+
+            //dalamud only keeps the notification for a few seconds once loading has failed, the chat message stays
+            notificationManager.AddNotification(new Dalamud.Interface.ImGuiNotification.Notification
+            {
+                Title = "FasterC+",
+                MinimizedText = "Turn off the original Customize+ first",
+                Content = message,
+                Type = NotificationType.Error,
+                InitialDuration = TimeSpan.FromSeconds(30),
+            });
+            chatGui.PrintError(message, "FasterC+");
+
+            throw new InvalidOperationException(message);
+        }
 
         try
         {

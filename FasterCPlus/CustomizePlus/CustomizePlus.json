@@ -5,7 +5,7 @@
 	"Description": "This is FasterC+, an unofficial Customize+. Everything the original does for a tiny part of the frame time. Uses your existing Customize+ profiles and templates, syncs the same way, and people on the original see you the same as before.\n\nDelete the original first, they can't both run. Your profiles and settings stay. It's listed as Customize+ because Brio looks for that name.\n\nDon't bug the Customize+ devs about it.",
 	"InternalName": "CustomizePlus",
 	"ApplicableVersion": "any",
-	"AssemblyVersion": "2.2.1.5",
+	"AssemblyVersion": "2.2.1.1005",
 	"RepoUrl": "https://github.com/cawkman10/pluginslop",
 	"Tags": [
 		"Anamnesis",
