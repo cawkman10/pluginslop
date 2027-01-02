@@ -20,8 +20,9 @@ public sealed class CustomizePlus : IDalamudPlugin
     public CustomizePlus(IDalamudPluginInterface pluginInterface)
     {
         //both would change the same bones and answer the same requests from other plugins
-        if (pluginInterface.InstalledPlugins.Any(x => x.InternalName == pluginInterface.InternalName && x.IsLoaded && x.Name != pluginInterface.Manifest.Name))
-            throw new InvalidOperationException("Customize+ is still running. Turn it off before using FasterC+, they can't both be active.");
+        //this plugin itself does not count as loaded before its constructor is done
+        if (pluginInterface.InstalledPlugins.Any(x => x.InternalName == pluginInterface.InternalName && x.IsLoaded))
+            throw new InvalidOperationException("The original Customize+ is still running. Turn it off before using FasterC+, they can't both be active.");
 
         try
         {

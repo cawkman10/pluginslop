@@ -4,16 +4,22 @@ An unofficial version of [Customize+](https://github.com/Aether-Tools/CustomizeP
 * Uses the same settings, profiles and templates folder as Customize+, in the same format.
 * Answers other plugins under the same names (`CustomizePlus.*`, API 6.4). The internal name has to stay `CustomizePlus`, sync plugins look for it.
 * Only one of the two can be active at a time, and both install into the same folder. Delete Customize+ in the plugin installer first, settings and profiles stay.
-* Brio only looks for a plugin that is displayed as "Customize+", so its Customize+ options don't work with this.
+* It is listed as "Customize+" in the plugin installer, because Brio looks for exactly that name.
 
 What was changed (the original is licensed under Apache 2.0, see LICENSE.md):
 * `CustomizePlus/Armatures`: edited bones are collected once per armature (`Runtime/BonePlan.cs`) and written directly into the pose (`Runtime/PoseWriter.cs`). Everybody is only looked at again after objects, profiles or templates changed, or four times a second to be safe.
 * `CustomizePlus/Profiles/ProfileManager.Lookup.cs`: profiles are found by name instead of by looking through all of them.
 * `HookingService`: the movement hook is only active while somebody has a changed root position.
-* `penumbra-gamedata.patch`: `ActorObjectManager` and `ActorData` create names and additional lists only when they are needed.
+* `submodules/Penumbra.GameData`: `ActorObjectManager` and `ActorData` create names and additional lists only when they are needed.
 * `PopupSystem`: no empty window while there is no popup.
 
-Building: run `get-submodules.sh` once, it fetches the libraries at the versions used here and applies the patch. Then `dotnet build CustomizePlus/CustomizePlus.csproj -c Release`.
+Building: `dotnet build CustomizePlus/CustomizePlus.csproj -c Release`. Everything needed is in here.
+
+Libraries in `submodules`, all unchanged except for Penumbra.GameData:
+* [Penumbra.GameData](https://github.com/Ottermandias/Penumbra.GameData) by Ottermandias, part of [Penumbra](https://github.com/xivdev/Penumbra) (AGPL-3.0)
+* [Penumbra.Api](https://github.com/Ottermandias/Penumbra.Api) and [Penumbra.String](https://github.com/Ottermandias/Penumbra.String) by Ottermandias (MIT)
+* [Luna](https://github.com/Ottermandias/Luna) (AGPL-3.0) and [ImSharp](https://github.com/Ottermandias/ImSharp) (MIT) by Ottermandias
+* [ECommonsLite](https://github.com/Aether-Tools/ECommonsLite) by Aether Tools, based on NightmareXIV's ECommons (MIT)
 
 The original readme follows.
 
